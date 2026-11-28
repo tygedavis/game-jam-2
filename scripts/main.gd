@@ -92,7 +92,9 @@ func _process(delta: float) -> void:
 	_update_hud()
 	if not _ended and _gate.update(terrain.world_to_cell(drill.position).y):
 		_return_prompt.open()
-
+#underground music start
+	if $Undergroundmusic.playing == false:
+		$Undergroundmusic.play()
 
 func _try_spawn() -> void:
 	if DevMode.spawning_paused or enemy_defs.is_empty() or get_tree().get_nodes_in_group("enemies").size() >= max_enemies:

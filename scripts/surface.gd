@@ -68,6 +68,9 @@ func _process(delta: float) -> void:
 	_owner_prompt.visible = _near_owner() and not _shop.visible
 	queue_redraw()
 
+#starts music
+	if $AudioStreamPlayer.playing == false:
+		$AudioStreamPlayer.play()
 
 func _unhandled_input(event: InputEvent) -> void:
 	if _shop.visible or not (event is InputEventKey) or not event.pressed or event.echo:

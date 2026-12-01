@@ -79,6 +79,7 @@ func _ready() -> void:
 func _exit_tree() -> void:
 	if DevMode.run == self:
 		DevMode.run = null
+	$Undergroundmusic.stop()
 
 
 func _process(delta: float) -> void:

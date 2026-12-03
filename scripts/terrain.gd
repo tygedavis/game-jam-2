@@ -13,6 +13,8 @@ signal upgrade_collected(def: UpgradeItemDef)
 signal barrier_hit(layer: int, fraction: float, at: Vector2)
 ## A barrier broke. `payout` is the money it awards.
 signal barrier_broken(layer: int, payout: int, at: Vector2)
+## The player broke a dirt tile (enemy digging doesn't fire this).
+signal tile_broken(cell: Vector2i)
 
 const TILE := 32
 const SKY_COLOR := Color(0.55, 0.75, 0.9)
@@ -227,6 +229,7 @@ func damage(cell: Vector2i, amount: float, collect := false) -> bool:
 		_tiles[cell] = hp
 		queue_redraw()
 		if hp <= 0.0 and collect:
+			tile_broken.emit(cell)
 			var upgrade := upgrade_at(cell)
 			if upgrade:
 				upgrade_collected.emit(upgrade)

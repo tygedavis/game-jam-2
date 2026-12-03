@@ -5,6 +5,7 @@
 - Developer mode (backtick panel, debug-only) lives in `scripts/dev/` (see `docs/game-design.md`). Nothing outside that folder may reference it, except `DevMode`'s one `load()`. Export with `tools/build.sh --production <preset>`, never plain `godot --export-release`.
 - Dev happens in a Podman container: `container/run.sh <cmd>` (image `game-jam-2-dev`, build per README). Never run npm on the host.
 - Godot MCP runs in that container; project path inside it is `/workspace`.
+- Sound effects: call `Sfx.play(&"name")` with a name from `data/sfx_library.tres` (how to add one: README "Sound effects"). Never assign an audio player's `stream` after it enters the tree (breaks the headless CI guard).
 - Game vision and design decisions: `docs/game-design.md` (read before designing features; keep it updated).
 - Current work plan: `docs/prototype-plan.md`.
 - Layout: `scenes/`, `scripts/`, `assets/`, `addons/`. Main scene: `res://scenes/surface.tscn` (hub); a run is `res://scenes/main.tscn`.

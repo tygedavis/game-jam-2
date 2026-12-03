@@ -1,6 +1,6 @@
 [gd_resource type="Resource" script_class="EnemyDef" load_steps=3 format=3]
 
-[ext_resource type="Texture2D" path="res://assets/sprites/burrower.png" id="tex"]
+[ext_resource type="Texture2D" uid="uid://c5uogphrxmv2b" path="res://assets/sprites/wiggle-Sheet.png" id="tex"]
 [ext_resource type="Script" path="res://scripts/data/enemy_def.gd" id="1"]
 
 [resource]
@@ -13,3 +13,4 @@ dig_dps = 40.0
 color = Color(0.8, 0.3, 0.35, 1)
 size = 22.0
 sprite = ExtResource("tex")
+sprite_hframes = 2

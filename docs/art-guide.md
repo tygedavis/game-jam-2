@@ -26,7 +26,7 @@ These nodes use `AutoSprite`, so both work the same way:
 | Owner | `scenes/surface.tscn` > Owner | `owner.png` | |
 | Dog on foot | `scenes/surface.tscn` > Dog | `dog.png` | Draw it **facing right**; the game flips it when walking left. |
 
-| Enemy | `data/enemies/burrower.tres` > **Sprite** | `burrower.png` (22x22) | Draw it **facing right**; the game flips it. Sheets: set Sprite Hframes / Vframes / Fps in the same file. |
+| Enemy | `data/enemies/burrower.tres` > **Sprite** | `wiggle-Sheet.png` (2 frames of 48x48, Hframes 2) | Draw it **facing right**; the game flips it. Sheets: set Sprite Hframes / Vframes / Fps in the same file. |
 | Gems | `data/gems/bone.tres`, `coin.tres`, `fossil.tres`, `gem.tres` > **Sprite** | `trinket_*.png` (16x16) | Drawn centred in a 32x32 dirt tile at the art's own size. Sheets work the same way. |
 
 Enemies and gems live in data files, not scenes: double-click the `.tres` file, then drag the PNG onto

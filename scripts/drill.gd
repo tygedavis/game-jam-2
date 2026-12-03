@@ -16,6 +16,10 @@ extends Node2D
 @export var dig_contact := 4.0
 
 signal died
+## Took damage and survived it (a hit while invulnerable doesn't count).
+signal hurt
+## Fired a projectile.
+signal shot_fired
 
 @export var max_hp := 100.0
 ## Seconds of invulnerability after taking a hit.
@@ -60,6 +64,8 @@ func take_damage(amount: float) -> void:
 	_invuln = hit_cooldown
 	if hp <= 0.0:
 		died.emit()
+	else:
+		hurt.emit()
 
 
 ## Records the current stats as the baseline that item buffs apply to. Call once at run start,
@@ -223,6 +229,7 @@ func _attack() -> void:
 	var shot := Projectile.new()
 	shot.setup(terrain, position, direction, projectile_speed, attack_damage)
 	get_parent().add_child(shot)
+	shot_fired.emit()
 
 
 func _update_visuals() -> void:

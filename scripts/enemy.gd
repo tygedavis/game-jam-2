@@ -60,7 +60,7 @@ func _physics_process(delta: float) -> void:
 	if rect().grow(1.0).intersects(target.rect()): # touching counts
 		target.take_damage(def.contact_damage)
 	_flash = maxf(_flash - delta, 0.0)
-	_sprite.flip_h = target.position.x < position.x # art faces right
+	_sprite.flip_h = (target.position.x < position.x) != def.sprite_faces_left # face the player
 	_sprite.modulate = Color(1, 0.3, 0.3) if _flash > 0.0 else Color.WHITE # hit flash (red tint)
 	queue_redraw()
 

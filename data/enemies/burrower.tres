@@ -14,3 +14,4 @@ color = Color(0.8, 0.3, 0.35, 1)
 size = 22.0
 sprite = ExtResource("tex")
 sprite_hframes = 2
+sprite_faces_left = true

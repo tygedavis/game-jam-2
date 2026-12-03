@@ -68,6 +68,9 @@ func _process(delta: float) -> void:
 	_owner_prompt.visible = _near_owner() and not _shop.visible
 	queue_redraw()
 
+#starts music
+	if $AudioStreamPlayer.playing == false:
+		$AudioStreamPlayer.play()
 
 func _unhandled_input(event: InputEvent) -> void:
 	if _shop.visible or not (event is InputEventKey) or not event.pressed or event.echo:
@@ -97,3 +100,7 @@ func _draw() -> void:
 	draw_rect(Rect2(0, 0, size.x, GROUND_Y), Terrain.SKY_COLOR) # sky
 	draw_rect(Rect2(0, GROUND_Y, size.x, size.y - GROUND_Y), _ground_color) # ground
 	draw_rect(Rect2(0, GROUND_Y - Terrain.GRASS_HEIGHT, size.x, Terrain.GRASS_HEIGHT), Terrain.GRASS_COLOR) # grass
+
+#stop music from playing after game stops
+func _exit_tree() -> void:
+	$AudioStreamPlayer.stop()

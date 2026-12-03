@@ -17,6 +17,7 @@ config/icon="res://icon.svg"
 
 [autoload]
 
+HeadlessAudio="*res://scripts/headless_audio.gd"
 Save="*res://scripts/save.gd"
 DevMode="*res://scripts/dev_mode.gd"
 

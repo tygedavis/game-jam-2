@@ -24,7 +24,8 @@ These nodes use `AutoSprite`, so both work the same way:
 | Drill in a run | `scenes/main.tscn` > Drill > Sprite | `drill.png` (48x48) | Draw it **pointing down**; the game rotates it to face the way the drill moves. |
 | Drill on the surface | `scenes/surface.tscn` > Drill | `drill.png` | Same art as in a run. |
 | Owner | `scenes/surface.tscn` > Owner | `owner.png` | |
-| Dog on foot | `scenes/surface.tscn` > Dog | `dog.png` | Draw it **facing right**; the game flips it when walking left. |
+| Dog on foot (standing) | `scenes/surface.tscn` > Dog | `dog.png` (32x32) | Draw it **facing right**; the game flips it when walking left. |
+| Dog on foot (walking) | `scenes/surface.tscn` > Surface (root) > **Dog Walk Texture** | `dog-walk-sheet.png` (6 frames of 32x32) | One row of square frames, **facing right**. Shown while the dog moves; speed is the Dog node's **Fps** (10). |
 
 | Enemy | `data/enemies/burrower.tres` > **Sprite** | `wiggle-Sheet.png` (2 frames of 48x48, Hframes 2) | Draw it **facing right**; the game flips it (art facing left: tick **Sprite Faces Left**). Sheets: set Sprite Hframes / Vframes / Fps in the same file. |
 | Gems | `data/gems/bone.tres`, `coin.tres`, `fossil.tres`, `gem.tres` > **Sprite** | `trinket_*.png` (16x16) | Drawn centred in a 32x32 dirt tile at the art's own size. Sheets work the same way. |

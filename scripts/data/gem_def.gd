@@ -23,6 +23,15 @@ extends Resource
 ## Placeholder dot colour, used only when no sprite is set.
 @export var color := Color(0.9, 0.9, 0.9)
 
+@export_group("Breaking")
+## Crack stages, one row of same-sized frames from whole (left) to most cracked (right).
+## Shown while the gem is being dug out. If empty, `sprite` is shown instead.
+@export var fracture_sheet: Texture2D
+## Number of frames in `fracture_sheet`.
+@export var fracture_frames := 3
+## Shard pieces that fly out and are absorbed when the gem breaks (any number, usually 3).
+@export var shards: Array[Texture2D] = []
+
 
 ## Draws this gem centred on `center` (placeholder dot if there is no sprite).
 func draw_at(canvas: CanvasItem, center: Vector2, tile_size: float) -> void:

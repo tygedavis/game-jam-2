@@ -8,8 +8,10 @@ signal resumed
 signal quit
 
 ## Mouse clicks are ignored for this long after the menu opens, so a shot fired just as Esc is
-## pressed can't press a button (same idea as ReturnPrompt, #52).
-const MOUSE_DELAY_MSEC := ReturnPrompt.MOUSE_DELAY_MSEC
+## pressed can't press a button (same idea as ReturnPrompt, #52). Much shorter than the prompt's
+## delay: the player opened this menu on purpose, and with the prompt's 750 ms a quick click on
+## Resume was swallowed, so Resume seemed to need two clicks.
+const MOUSE_DELAY_MSEC := 250
 
 var _resume_button: Button
 var _quit_button: Button

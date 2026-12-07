@@ -4,6 +4,11 @@ on:
   push:
     branches: [main]
   workflow_dispatch:
+    inputs:
+      version:
+        description: Version tag for this build (leave blank for the previous version + 0.001)
+        required: false
+        default: ''
 
 # Read-only by default; only the release job gets write access.
 permissions:
@@ -49,7 +54,7 @@ jobs:
           retention-days: 30
 
   release:
-    name: Publish rolling "latest" release
+    name: Publish releases
     needs: export
     if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
@@ -75,32 +80,123 @@ jobs:
           tar -czf dist/game-jam-2-linux.tar.gz -C artifacts/game-jam-2-linux .
           (cd artifacts/game-jam-2-windows && zip -r ../../dist/game-jam-2-windows.zip .)
 
-      - name: Update latest release in place
+      # Each push to main gets its own version tag (0.001, 0.002, ...) with a release that keeps
+      # its notes and is marked Latest, plus the rolling "latest" pre-release, updated in place.
+      # Pick the version yourself with the workflow_dispatch input, or with a line like
+      # "Version: 0.1.0" in the description of the develop -> main PR.
+      - name: Pick version
+        id: version
+        env:
+          INPUT_VERSION: ${{ inputs.version }}
+        run: |
+          # "<tag> <sha>" for every tag that looks like a version number
+          tags=$(gh api "repos/${GH_REPO}/git/matching-refs/tags/" \
+              --jq '.[] | "\(.ref | ltrimstr("refs/tags/")) \(.object.sha)"' | grep -E '^[0-9]+(\.[0-9]+)+ ' || true)
+          highest=$(printf '%s\n' "$tags" | awk 'NF {print $1}' | sort -V | tail -n1)
+          # A re-run of a failed job reuses the version it already tagged on this commit.
+          on_this_commit=$(printf '%s\n' "$tags" | awk -v sha="$GITHUB_SHA" '$2 == sha {print $1}' | sort -V | tail -n1)
+
+          requested=$INPUT_VERSION
+          if [ -z "$requested" ]; then
+            body=$(gh api "repos/${GH_REPO}/commits/${GITHUB_SHA}/pulls" \
+                --jq '[.[] | select(.base.ref == "main")][0].body // ""' | tr -d '\r')
+            requested=$(printf '%s\n' "$body" \
+                | sed -nE 's/^[[:space:]]*[Vv]ersion:[[:space:]]*`?([0-9]+(\.[0-9]+)+)`?[[:space:]]*$/\1/p' | head -n1)
+          fi
+
+          if [ -n "$requested" ]; then
+            if ! [[ "$requested" =~ ^[0-9]+(\.[0-9]+)+$ ]]; then
+              echo "::error::Version \"${requested}\" is not a number like 0.002 or 1.0.0."
+              exit 1
+            fi
+            version=$requested
+          elif [ -n "$on_this_commit" ]; then
+            version=$on_this_commit
+          elif [ -z "$highest" ]; then
+            version=0.001
+          else
+            # Bump the last number and keep its width: 0.001 -> 0.002, 0.999 -> 1.000, 1.2.9 -> 1.2.10
+            head=${highest%.*}
+            last=${highest##*.}
+            next=$((10#$last + 1))
+            if [ ${#next} -gt ${#last} ] && [[ "$head" =~ ^[0-9]+$ ]] && [ ${#last} -gt 1 ]; then
+              head=$((10#$head + 1))
+              next=0
+            fi
+            version="${head}.$(printf "%0${#last}d" "$next")"
+          fi
+
+          tagged_sha=$(printf '%s\n' "$tags" | awk -v v="$version" '$1 == v {print $2}')
+          if [ -n "$tagged_sha" ] && [ "$tagged_sha" != "$GITHUB_SHA" ]; then
+            echo "::error::Tag ${version} already exists on ${tagged_sha::7}. Pick another version."
+            exit 1
+          fi
+
+          # Notes start at the newest version below this one, else at the old "latest" tag.
+          previous=$(printf '%s\n' "$tags" | awk -v v="$version" 'NF && $1 != v {print $1}' \
+              | { cat; echo "$version"; } | sort -V | grep -B1 -xF "$version" | head -n1)
+          [ "$previous" = "$version" ] && previous=""
+          if [ -z "$previous" ] && gh api "repos/${GH_REPO}/git/ref/tags/latest" --silent > /dev/null 2>&1; then
+            previous=latest
+          fi
+
+          echo "Version ${version}, notes since ${previous:-the first commit}"
+          echo "version=${version}" >> "$GITHUB_OUTPUT"
+          echo "previous=${previous}" >> "$GITHUB_OUTPUT"
+
+      - name: Write release notes
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+          PREVIOUS: ${{ steps.version.outputs.previous }}
+        run: |
+          notes="Automatic build of \`main\` at ${GITHUB_SHA}."
+          # Categories come from .github/release.yml. This runs before any tag moves.
+          args=(-f tag_name="$VERSION" -f target_commitish="$GITHUB_SHA")
+          [ -n "$PREVIOUS" ] && args+=(-f previous_tag_name="$PREVIOUS")
+          if generated=$(gh api -X POST "repos/${GH_REPO}/releases/generate-notes" "${args[@]}" --jq .body); then
+            # Drop the develop -> main release PR itself; it only repeats what is listed.
+            for pr in $(gh api "repos/${GH_REPO}/commits/${GITHUB_SHA}/pulls" --jq '.[] | select(.base.ref == "main") | .number'); do
+              generated=$(printf '%s\n' "$generated" | grep -v "/pull/${pr}\$" || true)
+            done
+            if [ "$PREVIOUS" = latest ]; then
+              # "latest" is about to move, so point the "Full Changelog" link at the old commit.
+              prev_sha=$(gh api "repos/${GH_REPO}/git/ref/tags/latest" --jq .object.sha)
+              generated=${generated//"latest...${VERSION}"/"${prev_sha::7}...${VERSION}"}
+            fi
+            notes="${notes}"$'\n\n'"${generated}"
+          else
+            echo "::warning::Could not generate release notes; publishing without them."
+          fi
+          printf '%s\n' "$notes" > notes.md
+
+      - name: Publish versioned release
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+        run: |
+          # Checked over REST: `gh release view` is not a reliable existence check (run 47943593696).
+          if gh api "repos/${GH_REPO}/releases/tags/${VERSION}" --silent > /dev/null 2>&1; then
+            gh release upload "$VERSION" dist/* --clobber
+            gh release edit "$VERSION" --title "$VERSION" --notes-file notes.md --prerelease=false --latest
+          else
+            gh release create "$VERSION" dist/* --target "$GITHUB_SHA" --title "$VERSION" --notes-file notes.md --latest
+          fi
+
+      - name: Update rolling "latest" release in place
         # Never delete the release first: if any step fails, the previous build stays downloadable.
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
         run: |
           title="Latest build (${GITHUB_SHA::7})"
-          notes="Automatic build of \`main\` at ${GITHUB_SHA}."
-          if gh release view latest > /dev/null 2>&1; then
-            # Notes cover PRs merged since the previous published build. The "latest" tag still
-            # points at that build here, so generate them before the tag moves. tag_name is a
-            # throwaway name (generate-notes creates nothing); categories come from .github/release.yml.
-            if generated=$(gh api -X POST "repos/${GH_REPO}/releases/generate-notes" \
-                -f tag_name="build-${GITHUB_SHA::7}" -f target_commitish="${GITHUB_SHA}" \
-                -f previous_tag_name=latest --jq .body); then
-              # Drop the develop -> main release PR itself; it only repeats what is listed.
-              for pr in $(gh api "repos/${GH_REPO}/commits/${GITHUB_SHA}/pulls" --jq '.[] | select(.base.ref == "main") | .number'); do
-                generated=$(printf '%s\n' "$generated" | grep -v "/pull/${pr}\$" || true)
-              done
-              # The throwaway tag never exists, so point the "Full Changelog" link at the two commits.
-              prev=$(gh api "repos/${GH_REPO}/git/ref/tags/latest" --jq .object.sha)
-              generated=${generated//"latest...build-${GITHUB_SHA::7}"/"${prev::7}...${GITHUB_SHA::7}"}
-              notes="${notes}"$'\n\n'"${generated}"
-            else
-              echo "::warning::Could not generate release notes; publishing without them."
-            fi
+          { echo "Same build as [${VERSION}](https://github.com/${GH_REPO}/releases/tag/${VERSION})."; echo; cat notes.md; } > latest-notes.md
+          if gh api "repos/${GH_REPO}/releases/tags/latest" --silent > /dev/null 2>&1; then
             gh release upload latest dist/* --clobber
             gh api -X PATCH "repos/${GH_REPO}/git/refs/tags/latest" -f sha="${GITHUB_SHA}" -F force=true --silent
-            gh release edit latest --title "$title" --notes "$notes" --prerelease
+            gh release edit latest --title "$title" --notes-file latest-notes.md --prerelease
           else
-            gh release create latest dist/* --target "${GITHUB_SHA}" --title "$title" --notes "$notes" --prerelease
+            # The tag can outlive its release (0.001 was the old "latest" release). An existing tag
+            # wins over --target, so move it first or the release lands on the old build.
+            if gh api "repos/${GH_REPO}/git/ref/tags/latest" --silent > /dev/null 2>&1; then
+              gh api -X PATCH "repos/${GH_REPO}/git/refs/tags/latest" -f sha="${GITHUB_SHA}" -F force=true --silent
+            fi
+            gh release create latest dist/* --target "${GITHUB_SHA}" --title "$title" --notes-file latest-notes.md --prerelease --latest=false
           fi

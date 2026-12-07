@@ -8,6 +8,8 @@ extends Node2D
 ## @tool so the editor shows a preview of each layer's tiles (see _draw_preview).
 
 signal gem_collected(def: GemDef)
+## A gem was dug out and broke at `at` (world position, the centre of its tile).
+signal gem_broken(def: GemDef, at: Vector2)
 signal upgrade_collected(def: UpgradeItemDef)
 ## A barrier took damage. `fraction` is its remaining HP (0..1); `at` is on the wall.
 signal barrier_hit(layer: int, fraction: float, at: Vector2)
@@ -265,6 +267,7 @@ func damage(cell: Vector2i, amount: float, collect := false) -> bool:
 		return false
 	_gems_done[cell] = true
 	_gem_hit_at.erase(cell)
+	gem_broken.emit(def, (Vector2(cell) + Vector2(0.5, 0.5)) * TILE)
 	gem_collected.emit(def)
 	return true
 

@@ -68,6 +68,7 @@ func _ready() -> void:
 	meter.position = Vector2(12, get_viewport_rect().size.y - 48.0)
 	add_child(layer)
 	terrain.gem_collected.connect(_on_gem_collected)
+	terrain.gem_broken.connect(_on_gem_broken)
 	terrain.upgrade_collected.connect(_on_upgrade_collected)
 	terrain.barrier_broken.connect(_on_barrier_broken)
 	var effects := BarrierEffects.new()
@@ -120,6 +121,13 @@ func _try_spawn() -> void:
 	enemy.position = pos
 	enemy.killed.connect(_on_enemy_killed)
 	add_child(enemy)
+
+
+## Each broken gem gets its own shards, so gems that break together each play the whole effect.
+func _on_gem_broken(def: GemDef, at: Vector2) -> void:
+	var shards := GemShards.new()
+	add_child(shards)
+	shards.setup(def, at, drill)
 
 
 func _on_gem_collected(def: GemDef) -> void:

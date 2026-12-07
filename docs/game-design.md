@@ -31,6 +31,7 @@ A 2D side-view roguelite with upgrade items found buried in the ground. You play
 - Layers also drive enemy types, gem rarity, and visuals (to be defined).
 - **Layer barriers:** a thin wall (about 12 px, tunable) sits on every boundary between layers. It has high HP and the player must break it, by digging or shooting, to reach the next layer. Enemies cannot damage it. Breaking it pays a large amount of money immediately and is the run's big reward moment, so it gets heavy feedback (hit-stop, shake, particles, coin shower, popup). Once broken it never returns during that run.
 - **No spawn camping:** enemies never spawn on the far side of an unbroken barrier; they only spawn in the player's current layer and above.
+- **Spawn cooloff:** enemies start spawning a few seconds into a run (`spawn_cooloff` on `main.tscn`, 8 s by default), however deep the player is. It replaced a depth gate (no spawns until 3 rows down), which let the player stay safe by hovering near the surface.
 
 ### Combat
 - Attacking is player-issued: hold left click to fire projectiles toward the mouse cursor. Upgrades add or modify them.

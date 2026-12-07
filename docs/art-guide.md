@@ -32,7 +32,7 @@ These nodes use `AutoSprite`, so both work the same way:
 
 Enemies and gems live in data files, not scenes: double-click the `.tres` file, then drag the PNG onto
 **Sprite** in the Inspector. There is no editor viewport preview for these; press **F5** and dig to see them
-(enemies spawn once you are a few rows deep). To add a new enemy or gem, right-click an existing `.tres`
+(enemies start spawning a few seconds into a run). To add a new enemy or gem, right-click an existing `.tres`
 > Duplicate, change the fields, and ask the developer to list it in the scene.
 
 | Dirt tiles (all layers) | `data/terrain_profile.tres` > **Tile Texture** | `tile_dirt.png` (4 variants, 128x32) | Tiles are **32x32**. Draw it light/grey: the game tints it with each layer's colour, so every depth looks different. |

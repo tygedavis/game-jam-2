@@ -166,7 +166,7 @@ func test_kill_enemies() -> void:
 
 func test_spawning_paused() -> void:
 	var main := await _main()
-	main.drill.position = Vector2(0, 200) # underground, past spawn_min_row
+	main.drill.position = Vector2(0, 200) # underground
 	_dev.set_flag(&"spawning_paused", true)
 	main._try_spawn()
 	_check("paused: no enemy spawns", get_nodes_in_group("enemies").is_empty())

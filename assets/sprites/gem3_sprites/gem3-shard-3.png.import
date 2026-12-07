@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://c2vuwnm861vps"
-path="res://.godot/imported/gem3-shard-2.png-b7675a77ed81a21439abc3221c6a66f3.ctex"
+uid="uid://do6dumft26gip"
+path="res://.godot/imported/gem3-shard-3.png-f484f4780fcfbc95088391c21c121f6b.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://assets/sprites/gem3-shard-2.png"
-dest_files=["res://.godot/imported/gem3-shard-2.png-b7675a77ed81a21439abc3221c6a66f3.ctex"]
+source_file="res://assets/sprites/gem3_sprites/gem3-shard-3.png"
+dest_files=["res://.godot/imported/gem3-shard-3.png-f484f4780fcfbc95088391c21c121f6b.ctex"]
 
 [params]
 

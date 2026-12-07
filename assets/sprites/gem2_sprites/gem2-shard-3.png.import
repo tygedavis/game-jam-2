@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://bg020i8e7vy5i"
-path="res://.godot/imported/gem4-fracture.png-a082645595930136904aa38145204e39.ctex"
+uid="uid://cb1ihjd8d87p4"
+path="res://.godot/imported/gem2-shard-3.png-f8cf9c0b045ff43d8801e18719e0fe93.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://assets/sprites/gem4-fracture.png"
-dest_files=["res://.godot/imported/gem4-fracture.png-a082645595930136904aa38145204e39.ctex"]
+source_file="res://assets/sprites/gem2_sprites/gem2-shard-3.png"
+dest_files=["res://.godot/imported/gem2-shard-3.png-f8cf9c0b045ff43d8801e18719e0fe93.ctex"]
 
 [params]
 

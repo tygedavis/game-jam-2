@@ -1,11 +1,11 @@
 [gd_resource type="Resource" script_class="GemDef" format=3 uid="uid://dj4qiei5lxypq"]
 
 [ext_resource type="Script" uid="uid://c0r1u8or718xh" path="res://scripts/data/gem_def.gd" id="1"]
-[ext_resource type="Texture2D" uid="uid://dofcxq3abw51a" path="res://assets/sprites/gem5.png" id="sprite"]
-[ext_resource type="Texture2D" uid="uid://dljnmuw44i1s4" path="res://assets/sprites/gem5-fracture.png" id="frac"]
-[ext_resource type="Texture2D" uid="uid://clt8w7mv0isto" path="res://assets/sprites/gem5-shard-1.png" id="s1"]
-[ext_resource type="Texture2D" uid="uid://t80k6q5kpact" path="res://assets/sprites/gem5-shard-2.png" id="s2"]
-[ext_resource type="Texture2D" uid="uid://bbcu5w07jk6qw" path="res://assets/sprites/gem5-shard-3.png" id="s3"]
+[ext_resource type="Texture2D" uid="uid://dofcxq3abw51a" path="res://assets/sprites/gem5_sprites/gem5.png" id="sprite"]
+[ext_resource type="Texture2D" uid="uid://dljnmuw44i1s4" path="res://assets/sprites/gem5_sprites/gem5-fracture.png" id="frac"]
+[ext_resource type="Texture2D" uid="uid://clt8w7mv0isto" path="res://assets/sprites/gem5_sprites/gem5-shard-1.png" id="s1"]
+[ext_resource type="Texture2D" uid="uid://t80k6q5kpact" path="res://assets/sprites/gem5_sprites/gem5-shard-2.png" id="s2"]
+[ext_resource type="Texture2D" uid="uid://bbcu5w07jk6qw" path="res://assets/sprites/gem5_sprites/gem5-shard-3.png" id="s3"]
 
 [resource]
 script = ExtResource("1")

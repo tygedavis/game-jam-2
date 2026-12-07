@@ -12,6 +12,7 @@ func _init() -> void:
 	test_next_barrier_y()
 	test_spawn_clamp()
 	test_spawn_position_stays_off_screen()
+	test_spawn_radius_near_surface()
 	quit(1 if _failed else 0)
 
 
@@ -98,4 +99,22 @@ func test_spawn_position_stays_off_screen() -> void:
 		var pos := t.spawn_position(player, angle, 700.0)
 		_check("spawn pos: above the barrier (angle %.2f)" % angle, pos.y <= 1280.0 - 32.0)
 		_check("spawn pos: far from the player (angle %.2f)" % angle, pos.distance_to(player) >= 600.0)
+	t.free()
+
+
+func test_spawn_radius_near_surface() -> void:
+	var t := _terrain()
+	var player := Vector2(0.0, 100.0) # just under the surface: straight up clamps onto the player
+	var up := t.spawn_position(player, -PI * 0.5, 700.0)
+	_check("spawn radius: raw spawn straight up lands near the player", up.distance_to(player) < 450.0)
+	for i in 200:
+		var pos := t.find_spawn_position(player, 700.0, 450.0)
+		if pos == Vector2.INF:
+			continue
+		if pos.distance_to(player) < 450.0:
+			_check("spawn radius: never inside the minimum distance", false)
+			t.free()
+			return
+	_check("spawn radius: never inside the minimum distance", true)
+	_check("spawn radius: gives up when no spot is far enough", t.find_spawn_position(player, 700.0, 5000.0) == Vector2.INF)
 	t.free()

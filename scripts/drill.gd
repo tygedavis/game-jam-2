@@ -32,6 +32,8 @@ var _baseline := {}
 var _items := {}
 
 const BUFFED_PROPERTIES := ["attack_damage", "attack_interval", "speed"]
+## World y of the ground line (top of row 0). The drill can drive along it but never rise above it.
+const GROUND_Y := 0.0
 
 ## The drill art (an AutoSprite child named Sprite). Artists swap its texture in the editor.
 ## The art should point DOWN; it is rotated to match the facing direction.
@@ -136,6 +138,9 @@ func _read_input() -> Vector2i:
 
 
 func _move_axis(offset: Vector2) -> void:
+	# The sky is open air, so nothing else stops the drill going up there: cap the climb at the
+	# ground line, or a player who never digs down (or declines the return prompt) can fly.
+	offset.y = maxf(offset.y, minf(surface_y() - position.y, 0.0))
 	if offset == Vector2.ZERO:
 		return
 	var target := position + offset
@@ -157,6 +162,11 @@ func _move_axis(offset: Vector2) -> void:
 			return
 		position = next
 		remaining -= creep
+
+
+## Highest the drill's center may go: resting on the ground line.
+func surface_y() -> float:
+	return GROUND_Y - _half.y
 
 
 ## True if moving to `center` would newly overlap an enemy (enemies are solid).

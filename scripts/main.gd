@@ -11,8 +11,9 @@ const ENEMY_SCENE := preload("res://scenes/enemy.tscn")
 @export var max_enemies := 25
 ## Spawn distance from the player, in pixels (just off screen).
 @export var spawn_distance := 700.0
-## Don't spawn until the drill is this many rows underground.
-@export var spawn_min_row := 3
+## Seconds after a run starts before the first enemy spawns. Time-based, so staying near the
+## surface doesn't keep the player safe.
+@export var spawn_cooloff := 8.0
 ## Share of the run's total value lost when the player dies (0.25 = a quarter). A voluntary
 ## return to the surface keeps everything.
 @export_range(0.0, 1.0, 0.01) var death_loss_fraction := 0.25
@@ -45,6 +46,7 @@ func _ready() -> void:
 		if Save.is_unlocked(def):
 			pool.append(def)
 	terrain.upgrade_defs = pool
+	_spawn_timer = spawn_cooloff
 	drill.capture_baseline()
 	drill.hp = drill.max_hp
 	# Start parked on the ground line, matching the hub drill.
@@ -85,6 +87,7 @@ func _exit_tree() -> void:
 	Reticle.clear()
 	if DevMode.run == self:
 		DevMode.run = null
+	$Undergroundmusic.stop()
 
 
 func _process(delta: float) -> void:
@@ -98,12 +101,12 @@ func _process(delta: float) -> void:
 	_update_hud()
 	if not _ended and _gate.update(terrain.world_to_cell(drill.position).y):
 		_return_prompt.open()
-
+#underground music start
+	if $Undergroundmusic.playing == false:
+		$Undergroundmusic.play()
 
 func _try_spawn() -> void:
 	if DevMode.spawning_paused or enemy_defs.is_empty() or get_tree().get_nodes_in_group("enemies").size() >= max_enemies:
-		return
-	if terrain.world_to_cell(drill.position).y < spawn_min_row:
 		return
 	# Underground, and never on the far side of an unbroken barrier.
 	var pos := terrain.spawn_position(drill.position, randf() * TAU, spawn_distance)

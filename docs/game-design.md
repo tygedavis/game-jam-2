@@ -31,6 +31,7 @@ A 2D side-view roguelite with upgrade items found buried in the ground. You play
 - Layers also drive enemy types, gem rarity, and visuals (to be defined).
 - **Layer barriers:** a thin wall (about 12 px, tunable) sits on every boundary between layers. It has high HP and the player must break it, by digging or shooting, to reach the next layer. Enemies cannot damage it. Breaking it pays a large amount of money immediately and is the run's big reward moment, so it gets heavy feedback (hit-stop, shake, particles, coin shower, popup). Once broken it never returns during that run.
 - **No spawn camping:** enemies never spawn on the far side of an unbroken barrier; they only spawn in the player's current layer and above.
+- **Spawn cooloff:** enemies start spawning a few seconds into a run (`spawn_cooloff` on `main.tscn`, 8 s by default), however deep the player is. It replaced a depth gate (no spawns until 3 rows down), which let the player stay safe by hovering near the surface.
 
 ### Combat
 - Attacking is player-issued and mouse-aimed (the cursor is a target reticle during a run). There are two weapon slots:
@@ -56,6 +57,7 @@ A 2D side-view roguelite with upgrade items found buried in the ground. You play
 ### Run end and death
 - A run ends when the player chooses to return to the surface, or when they die.
 - **Voluntary return:** dig back up to the ground line (after having been underground) and a "Return to the surface?" prompt opens; Space confirms, Esc or the Keep digging button declines and the run continues. It reopens only after the drill goes underground again. There is no fee or delay: the cost is the trip back up while burrowers chase you. Returning keeps all loot.
+- **Ground line is a ceiling:** in a run the drill can drive along the ground line but never rise above it into the sky (this holds at the start of a run, after declining the prompt, and with dev noclip).
 - **Death:** the player loses 25% of the run's total value (gems and barrier payouts, rounded down; `death_loss_fraction` on `Main`) and banks the rest. Never a full wipe.
 - Both endings show a run summary; the bottom of it shows what was earned versus what is kept (`Earned`, `Lost` on death only, `You keep`, `Banked`).
 

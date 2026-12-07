@@ -12,11 +12,16 @@ const USE_RANGE := 90.0
 const OWNER_X := 160.0
 
 @export var walk_speed := 220.0
+## The dog's walk cycle, shown while it moves: one row of square frames, art facing right.
+## When the dog stands still it shows the Dog node's own Texture (the idle pose).
+@export var dog_walk_texture: Texture2D
 ## The upgrade items the owner sells (unlocks and upgrades). Edit the catalog .tres to stock the shop.
 @export var catalog: ItemCatalog
 
 var _dog_x := 300.0
 var _facing := 1
+var _dog_idle_texture: Texture2D
+var _dog_walking := false
 var _prompt: Label
 var _owner_prompt: Label
 var _money: Label
@@ -30,6 +35,7 @@ func _ready() -> void:
 	if Engine.is_editor_hint():
 		queue_redraw()
 		return
+	_dog_idle_texture = _dog.texture
 	var layer := CanvasLayer.new()
 	_prompt = Label.new()
 	_prompt.text = "Press SPACE to start digging"
@@ -64,10 +70,14 @@ func _process(delta: float) -> void:
 	_dog_x = clampf(_dog_x + dir * walk_speed * delta, 40.0, 1240.0)
 	_dog.position.x = _dog_x
 	_dog.flip_h = _facing < 0 # dog art faces right
+	_set_dog_walking(dir != 0)
 	_prompt.visible = _near_drill() and not _shop.visible
 	_owner_prompt.visible = _near_owner() and not _shop.visible
 	queue_redraw()
 
+#starts music
+	if $AudioStreamPlayer.playing == false:
+		$AudioStreamPlayer.play()
 
 func _unhandled_input(event: InputEvent) -> void:
 	if _shop.visible or not (event is InputEventKey) or not event.pressed or event.echo:
@@ -79,6 +89,20 @@ func _unhandled_input(event: InputEvent) -> void:
 		get_tree().change_scene_to_file(RUN_SCENE)
 	elif _near_owner():
 		_shop.open(catalog)
+
+
+## Swaps the dog between its idle pose and its walk cycle (AutoSprite plays the walk frames).
+func _set_dog_walking(walking: bool) -> void:
+	if walking == _dog_walking or dog_walk_texture == null:
+		return
+	_dog_walking = walking
+	_dog.frame = 0
+	if walking:
+		_dog.texture = dog_walk_texture
+		_dog.hframes = maxi(1, dog_walk_texture.get_width() / dog_walk_texture.get_height())
+	else:
+		_dog.hframes = 1
+		_dog.texture = _dog_idle_texture
 
 
 func _near_owner() -> bool:
@@ -97,3 +121,7 @@ func _draw() -> void:
 	draw_rect(Rect2(0, 0, size.x, GROUND_Y), Terrain.SKY_COLOR) # sky
 	draw_rect(Rect2(0, GROUND_Y, size.x, size.y - GROUND_Y), _ground_color) # ground
 	draw_rect(Rect2(0, GROUND_Y - Terrain.GRASS_HEIGHT, size.x, Terrain.GRASS_HEIGHT), Terrain.GRASS_COLOR) # grass
+
+#stop music from playing after game stops
+func _exit_tree() -> void:
+	$AudioStreamPlayer.stop()

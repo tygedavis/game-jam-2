@@ -29,6 +29,9 @@ func _ready() -> void:
 	_sprite.hframes = def.sprite_hframes
 	_sprite.vframes = def.sprite_vframes
 	_sprite.fps = def.sprite_fps
+	# Spawn code doesn't know our size; make sure a big enemy doesn't start inside a barrier wall.
+	if terrain != null and target != null:
+		position.y = terrain.clamp_spawn_y(position.y, target.position.y, def.size)
 	# Burrow out of the ground at the spawn point so we never start embedded.
 	_clear_around(position)
 
@@ -60,7 +63,7 @@ func _physics_process(delta: float) -> void:
 	if rect().grow(1.0).intersects(target.rect()): # touching counts
 		target.take_damage(def.contact_damage)
 	_flash = maxf(_flash - delta, 0.0)
-	_sprite.flip_h = target.position.x < position.x # art faces right
+	_sprite.flip_h = (target.position.x < position.x) != def.sprite_faces_left # face the player
 	_sprite.modulate = Color(1, 0.3, 0.3) if _flash > 0.0 else Color.WHITE # hit flash (red tint)
 	queue_redraw()
 

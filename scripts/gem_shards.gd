@@ -19,7 +19,7 @@ signal absorbed(def: GemDef)
 ## Distance from the drill's centre to the circling shards, in pixels (the drill is 48x48).
 @export var orbit_radius := 34.0
 ## Seconds the shards take to spiral from the circle into the drill.
-@export var absorb_time := 0.35
+@export var absorb_time := 0.6
 ## How small the shards get as they reach the drill (1 = full size).
 @export var absorb_end_scale := 0.3
 ## How fast the shards circle, in turns per second.
@@ -86,10 +86,11 @@ func shard_position(i: int) -> Vector2:
 		return _origin.lerp(burst_end, k)
 	var t := _time - burst_time
 	var center := target.global_position if is_instance_valid(target) else _origin
-	# While spiralling in, the circle shrinks to nothing and the shards speed up.
+	# While spiralling in, the circle steadily shrinks to nothing and the shards circle faster
+	# (about one extra turn), so they visibly wind inwards into the drill.
 	var k := _absorb_progress()
-	var angle := _angles[i] + orbit_turns_per_second * TAU * (t + k * k * absorb_time)
-	var on_circle := center + Vector2.from_angle(angle) * orbit_radius * (1.0 - k * k)
+	var angle := _angles[i] + orbit_turns_per_second * TAU * t + k * k * TAU
+	var on_circle := center + Vector2.from_angle(angle) * orbit_radius * (1.0 - k)
 	if t < settle_time:
 		return burst_end.lerp(on_circle, _ease_out(t / settle_time))
 	return on_circle

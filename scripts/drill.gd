@@ -109,7 +109,8 @@ func _apply_buffs() -> void:
 func _physics_process(delta: float) -> void:
 	_invuln = maxf(_invuln - delta, 0.0)
 	var input := _read_input()
-	if input != Vector2i.ZERO:
+	# Pressing up while resting on the ground line goes nowhere, so don't flip the drill to face the sky.
+	if input != Vector2i.ZERO and not (input == Vector2i.UP and position.y <= surface_y()):
 		facing = input
 	var step := Vector2(input) * speed * delta
 	_move_axis(Vector2(step.x, 0))

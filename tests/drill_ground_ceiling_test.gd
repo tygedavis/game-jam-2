@@ -17,6 +17,8 @@ func _init() -> void:
 	test_drives_along_surface()
 	test_climbs_out_of_hole_to_ground_line()
 	test_noclip_cannot_fly()
+	await test_up_at_spawn_does_not_flip()
+	await test_up_underground_still_faces_up()
 	quit(1 if _failed else 0)
 
 
@@ -82,4 +84,28 @@ func test_noclip_cannot_fly() -> void:
 	d._move_axis(Vector2(0, -50))
 	dev.set_flag(&"noclip", false)
 	_check("noclip: still capped at the ground line", is_equal_approx(d.position.y, d.surface_y()))
+	_free([d, t])
+
+
+## Holds the up action for a few physics frames.
+func _hold_up() -> void:
+	Input.action_press("ui_up")
+	for i in 3:
+		await physics_frame
+	Input.action_release("ui_up")
+
+
+func test_up_at_spawn_does_not_flip() -> void:
+	var t := _terrain()
+	var d := _drill(t, Vector2(16, -12))
+	await _hold_up()
+	_check("spawn: pressing up keeps the drill facing down", d.facing == Vector2i.DOWN)
+	_free([d, t])
+
+
+func test_up_underground_still_faces_up() -> void:
+	var t := _terrain()
+	var d := _drill(t, Vector2(16, 100))
+	await _hold_up()
+	_check("underground: pressing up turns the drill to face up", d.facing == Vector2i.UP)
 	_free([d, t])

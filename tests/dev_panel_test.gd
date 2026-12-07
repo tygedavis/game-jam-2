@@ -35,6 +35,7 @@ func _init() -> void:
 	test_keys()
 	test_toggles_and_status()
 	test_money_toggle()
+	await test_perf_overlay()
 	test_run_only_controls_without_a_run()
 	await test_run_controls_with_a_run()
 	test_freed_while_open_unpauses()
@@ -91,6 +92,33 @@ func test_money_toggle() -> void:
 	_check("money: toggle starts the save sandbox", save.sandbox and _dev.infinite_money)
 	_panel.controls["infinite_money"].button_pressed = false
 	_check("money: toggle off leaves it", not save.sandbox)
+
+
+func test_perf_overlay() -> void:
+	var overlay: Control = _panel.perf_overlay
+	var toggle: CheckButton = _panel.controls["perf_overlay"]
+	_check("perf: off by default", not _dev.perf_overlay and not toggle.button_pressed and not overlay.visible)
+	toggle.button_pressed = true
+	_check("perf: toggle flips DevMode and shows the overlay", _dev.perf_overlay and overlay.visible)
+	var text: String = overlay.text()
+	_check("perf: overlay lists the stats", text.contains("FPS") and text.contains("Frame") and text.contains("Physics")
+		and text.contains("Draw calls") and text.contains("Static mem") and text.contains("Nodes")
+		and text.contains("Orphans") and text.contains("Enemies"))
+	_check("perf: not in the cheat status line", _panel.controls["status"].text == "" and not _panel.controls["status"].visible)
+	_panel.set_open(true)
+	_panel.set_open(false)
+	_check("perf: stays visible after the panel closes", overlay.visible)
+	_panel.set_open(true)
+	overlay._label.text = ""
+	await create_timer(0.4, true).timeout
+	_check("perf: keeps updating while the panel has the game paused", paused and overlay.text().contains("FPS"))
+	_panel.set_open(false)
+	_dev.set_flag(&"perf_overlay", false)
+	_check("perf: checkbox follows DevMode", not toggle.button_pressed and not overlay.visible)
+	toggle.button_pressed = true
+	toggle.button_pressed = false
+	_check("perf: toggling off hides it", not _dev.perf_overlay and not overlay.visible)
+	paused = false
 
 
 func test_run_only_controls_without_a_run() -> void:

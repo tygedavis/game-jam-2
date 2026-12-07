@@ -38,6 +38,9 @@ func test_status_text(dev: Node) -> void:
 	dev.set_flag(&"noclip", false)
 	dev.set_flag(&"spawning_paused", false)
 	_check("status: empty again when all off", dev.status_text() == "")
+	dev.set_flag(&"perf_overlay", true)
+	_check("status: the performance overlay is not a cheat, so not listed", dev.perf_overlay and dev.status_text() == "")
+	dev.set_flag(&"perf_overlay", false)
 
 
 func test_changed_signal(dev: Node) -> void:

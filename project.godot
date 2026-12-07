@@ -17,6 +17,7 @@ config/icon="res://icon.svg"
 
 [autoload]
 
+HeadlessAudio="*res://scripts/headless_audio.gd"
 Save="*res://scripts/save.gd"
 DevMode="*res://scripts/dev_mode.gd"
 
@@ -25,6 +26,10 @@ DevMode="*res://scripts/dev_mode.gd"
 window/size/viewport_width=1280
 window/size/viewport_height=720
 window/stretch/mode="canvas_items"
+
+[dotnet]
+
+project/assembly_name="game-jam-2"
 
 [rendering]
 

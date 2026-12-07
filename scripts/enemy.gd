@@ -29,6 +29,9 @@ func _ready() -> void:
 	_sprite.hframes = def.sprite_hframes
 	_sprite.vframes = def.sprite_vframes
 	_sprite.fps = def.sprite_fps
+	# Spawn code doesn't know our size; make sure a big enemy doesn't start inside a barrier wall.
+	if terrain != null and target != null:
+		position.y = terrain.clamp_spawn_y(position.y, target.position.y, def.size)
 	# Burrow out of the ground at the spawn point so we never start embedded.
 	_clear_around(position)
 
@@ -39,6 +42,8 @@ func rect() -> Rect2:
 
 
 func take_damage(amount: float) -> void:
+	if is_dying():
+		return # already killed this frame; don't emit killed twice
 	hp -= amount
 	_flash = 0.1
 	if hp <= 0.0:
@@ -46,14 +51,20 @@ func take_damage(amount: float) -> void:
 		queue_free()
 
 
+## True once the enemy has been killed. It stays in the tree (and the "enemies" group) until the end of the frame.
+func is_dying() -> bool:
+	return hp <= 0.0 or is_queued_for_deletion()
+
+
 func _physics_process(delta: float) -> void:
 	var dir := (target.position - position).normalized()
 	_move_axis(Vector2(dir.x, 0.0) * def.speed * delta, delta)
 	_move_axis(Vector2(0.0, dir.y) * def.speed * delta, delta)
+	_separate(delta)
 	if rect().grow(1.0).intersects(target.rect()): # touching counts
 		target.take_damage(def.contact_damage)
 	_flash = maxf(_flash - delta, 0.0)
-	_sprite.flip_h = target.position.x < position.x # art faces right
+	_sprite.flip_h = (target.position.x < position.x) != def.sprite_faces_left # face the player
 	_sprite.modulate = Color(1, 0.3, 0.3) if _flash > 0.0 else Color.WHITE # hit flash (red tint)
 	queue_redraw()
 
@@ -64,6 +75,8 @@ func _move_axis(offset: Vector2, delta: float) -> void:
 	var next := Rect2(rect().position + offset, rect().size)
 	if next.intersects(target.rect()):
 		return # solid: stop against the player instead of overlapping
+	if _would_bump_enemy(next):
+		return # solid: queue up behind other enemies instead of stacking on them
 	var a := terrain.world_to_cell(next.position)
 	var b := terrain.world_to_cell(next.end - Vector2(0.01, 0.01))
 	# A barrier stops enemies, but only the player can damage it.
@@ -76,6 +89,64 @@ func _move_axis(offset: Vector2, delta: float) -> void:
 				terrain.damage(cell, def.dig_dps * delta)
 	if not blocked:
 		position += offset
+
+
+## Other live enemies. Dying ones are skipped so a kill frees the space right away.
+func _other_enemies() -> Array[Enemy]:
+	var out: Array[Enemy] = []
+	if not is_inside_tree():
+		return out
+	for node in get_tree().get_nodes_in_group("enemies"):
+		var other := node as Enemy
+		if other and other != self and not other.is_dying():
+			out.append(other)
+	return out
+
+
+## True if moving into `next` would push further into another enemy. A move that reduces an
+## existing overlap (e.g. after two spawned on the same spot) is allowed, so we never get stuck
+## inside one; _separate() pushes overlapping enemies apart.
+func _would_bump_enemy(next: Rect2) -> bool:
+	var here := rect()
+	for other in _other_enemies():
+		var theirs := other.rect()
+		if next.intersection(theirs).get_area() > here.intersection(theirs).get_area() + 0.001:
+			return true
+	return false
+
+
+## Pushes this enemy out of any enemy it overlaps, so stacked enemies spread out and each one is
+## visibly hit. Only moves into open ground (it never digs or passes a barrier to separate).
+func _separate(delta: float) -> void:
+	var push := Vector2.ZERO
+	for other in _other_enemies():
+		if not rect().intersects(other.rect()):
+			continue
+		var away := position - other.position
+		if away.is_zero_approx():
+			# Exactly on top of each other: pick a stable direction so the pair splits apart.
+			away = Vector2.RIGHT.rotated(float(get_instance_id() % 360))
+		push += away.normalized()
+	if push == Vector2.ZERO:
+		return
+	var offset := push.normalized() * def.speed * delta
+	for axis_offset in [Vector2(offset.x, 0.0), Vector2(0.0, offset.y)]:
+		var next := Rect2(rect().position + axis_offset, rect().size)
+		if not _blocked_by_ground(next) and not next.intersects(target.rect()):
+			position += axis_offset
+
+
+## True if `area` overlaps solid dirt or an unbroken barrier.
+func _blocked_by_ground(area: Rect2) -> bool:
+	if terrain.barrier_layer_in_rect(area) >= 1:
+		return true
+	var a := terrain.world_to_cell(area.position)
+	var b := terrain.world_to_cell(area.end - Vector2(0.01, 0.01))
+	for y in range(a.y, b.y + 1):
+		for x in range(a.x, b.x + 1):
+			if terrain.is_solid(Vector2i(x, y)):
+				return true
+	return false
 
 
 func _clear_around(center: Vector2) -> void:

@@ -3,9 +3,17 @@ extends CanvasLayer
 ## and everything is clickable (no function keys). Also shows a status line while any cheat is on.
 ## Lives in scripts/dev/, which production builds leave out; DevMode loads it by path.
 
+const PerfOverlay := preload("res://scripts/dev/perf_overlay.gd")
+
 ## Controls by key, so tests can drive them: invincible, noclip, infinite_money, spawning_paused,
-## skip_down, skip_up, kill, item_list, give, status.
+## perf_overlay, skip_down, skip_up, kill, item_list, give, weapon_list, equip, status.
 var controls := {}
+
+## The performance overlay, shown while DevMode.perf_overlay is on (panel open or not).
+var perf_overlay: Control
+
+## The weapons listed in weapon_list, in order.
+var _weapons: Array[WeaponDef] = []
 
 var _open := false
 ## True if opening the panel is what paused the game. Closing then unpauses it; if something else
@@ -44,6 +52,7 @@ func set_open(open: bool) -> void:
 	_window.visible = open
 	if open:
 		_fill_items()
+		_fill_weapons()
 	_refresh()
 
 
@@ -78,6 +87,9 @@ func _build() -> void:
 	add_child(status)
 	controls["status"] = status
 
+	perf_overlay = PerfOverlay.new()
+	add_child(perf_overlay)
+
 	_window = PanelContainer.new()
 	_window.position = Vector2(12, 40)
 	add_child(_window)
@@ -91,6 +103,7 @@ func _build() -> void:
 	_add_toggle(col, "noclip", "Noclip (through dirt and barriers)", func(on: bool) -> void: DevMode.set_flag(&"noclip", on))
 	_add_toggle(col, "infinite_money", "Infinite money (session only, never saved)", DevMode.set_infinite_money)
 	_add_toggle(col, "spawning_paused", "Pause enemy spawning", func(on: bool) -> void: DevMode.set_flag(&"spawning_paused", on))
+	_add_toggle(col, "perf_overlay", "Performance overlay (FPS, frame time, ...)", func(on: bool) -> void: DevMode.set_flag(&"perf_overlay", on))
 	col.add_child(HSeparator.new())
 	_add_button(col, "skip_down", "Skip layer down (breaks the barrier)", func() -> void: DevActions.skip_layer(DevMode.run, 1))
 	_add_button(col, "skip_up", "Skip layer up", func() -> void: DevActions.skip_layer(DevMode.run, -1))
@@ -102,6 +115,13 @@ func _build() -> void:
 	row.add_child(list)
 	controls["item_list"] = list
 	_add_button(row, "give", "Give 1 stack", _give_selected)
+	var weapon_row := HBoxContainer.new()
+	col.add_child(weapon_row)
+	var weapons := OptionButton.new()
+	weapons.custom_minimum_size = Vector2(260, 0)
+	weapon_row.add_child(weapons)
+	controls["weapon_list"] = weapons
+	_add_button(weapon_row, "equip", "Equip weapon", _equip_selected)
 
 
 func _add_toggle(parent: Node, key: String, text: String, on_toggled: Callable) -> void:
@@ -128,6 +148,22 @@ func _give_selected() -> void:
 	DevActions.give_item(run, run.catalog.items[list.selected])
 
 
+func _equip_selected() -> void:
+	var list: OptionButton = controls["weapon_list"]
+	if list.selected < 0 or list.selected >= _weapons.size():
+		return
+	DevActions.equip_weapon(DevMode.run, _weapons[list.selected])
+
+
+func _fill_weapons() -> void:
+	var list: OptionButton = controls["weapon_list"]
+	list.clear()
+	_weapons.clear()
+	for def in WeaponCatalog.all():
+		_weapons.append(def)
+		list.add_item("%s (%s)" % [def.display_name, "secondary" if def.slot == WeaponDef.SLOT_SECONDARY else "primary"])
+
+
 func _fill_items() -> void:
 	var list: OptionButton = controls["item_list"]
 	list.clear()
@@ -139,14 +175,16 @@ func _fill_items() -> void:
 
 
 ## Syncs the toggles with DevMode, enables the run-only controls only during a run, and shows or
-## hides the status line.
+## hides the status line and the performance overlay.
 func _refresh() -> void:
-	for key in ["invincible", "noclip", "infinite_money", "spawning_paused"]:
+	for key in ["invincible", "noclip", "infinite_money", "spawning_paused", "perf_overlay"]:
 		(controls[key] as CheckButton).set_pressed_no_signal(DevMode.get(key))
 	var in_run := DevMode.run != null
-	for key in ["skip_down", "skip_up", "kill", "give"]:
+	for key in ["skip_down", "skip_up", "kill", "give", "equip"]:
 		(controls[key] as Button).disabled = not in_run
 	(controls["item_list"] as OptionButton).disabled = not in_run
+	(controls["weapon_list"] as OptionButton).disabled = not in_run
 	var status: Label = controls["status"]
 	status.text = DevMode.status_text()
 	status.visible = status.text != ""
+	perf_overlay.visible = DevMode.perf_overlay

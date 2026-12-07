@@ -32,6 +32,7 @@ func _init() -> void:
 	await test_skip_up()
 	await test_skip_up_at_surface()
 	await test_give_item()
+	await test_equip_weapon()
 	await test_kill_enemies()
 	await test_spawning_paused()
 	_dev.set_flag(&"spawning_paused", false)
@@ -61,7 +62,7 @@ func test_terrain_helpers() -> void:
 	var broken := []
 	var collected := []
 	t.barrier_broken.connect(func(l: int, p: int, _a: Vector2) -> void: broken.append([l, p]))
-	t.gem_collected.connect(func(g: GemDef) -> void: collected.append(g))
+	t.gem_broken.connect(func(g: GemDef, _at: Vector2) -> void: collected.append(g))
 	t.mark_barrier_broken(1)
 	t.mark_barrier_broken(1)
 	_check("mark_barrier_broken: barrier gone", not t.barrier_alive(1))
@@ -152,6 +153,16 @@ func test_give_item() -> void:
 	await _finish(main)
 
 
+func test_equip_weapon() -> void:
+	var main := await _main()
+	var flame: WeaponDef = load("res://data/weapons/flamethrower.tres")
+	_check("equip: accepted during a run", DevActions.equip_weapon(main, flame))
+	_check("equip: secondary slot holds the flamethrower", main.drill.secondary != null and main.drill.secondary.def == flame)
+	_check("equip: primary untouched", main.drill.primary.def.id() == "basic_gun")
+	await _finish(main)
+	_check("equip: no run is refused", not DevActions.equip_weapon(null, flame))
+
+
 func test_kill_enemies() -> void:
 	var main := await _main()
 	for i in 3:
@@ -166,7 +177,7 @@ func test_kill_enemies() -> void:
 
 func test_spawning_paused() -> void:
 	var main := await _main()
-	main.drill.position = Vector2(0, 200) # underground, past spawn_min_row
+	main.drill.position = Vector2(0, 200) # underground
 	_dev.set_flag(&"spawning_paused", true)
 	main._try_spawn()
 	_check("paused: no enemy spawns", get_nodes_in_group("enemies").is_empty())

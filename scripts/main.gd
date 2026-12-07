@@ -2,6 +2,9 @@ extends Node2D
 ## Boots straight into a run (see docs/prototype-plan.md).
 
 const ENEMY_SCENE := preload("res://scenes/enemy.tscn")
+## Where the drill starts: parked on the ground line, matching the hub drill, and centred on a tile
+## column so its nose faces one tile and digging straight down needs no sideways nudge first (#19).
+const SPAWN := Vector2(Terrain.TILE * 0.5, -12.0)
 
 ## Enemy types that can spawn. Edit in main.tscn.
 @export var enemy_defs: Array[EnemyDef] = []
@@ -11,8 +14,12 @@ const ENEMY_SCENE := preload("res://scenes/enemy.tscn")
 @export var max_enemies := 25
 ## Spawn distance from the player, in pixels (just off screen).
 @export var spawn_distance := 700.0
-## Don't spawn until the drill is this many rows underground.
-@export var spawn_min_row := 3
+## Enemies never spawn closer than this to the player, in pixels. Spawn spots pulled in by the
+## surface or a barrier are re-picked; if none is far enough, that spawn is skipped.
+@export var min_spawn_distance := 450.0
+## Seconds after a run starts before the first enemy spawns. Time-based, so staying near the
+## surface doesn't keep the player safe.
+@export var spawn_cooloff := 8.0
 ## Share of the run's total value lost when the player dies (0.25 = a quarter). A voluntary
 ## return to the surface keeps everything.
 @export_range(0.0, 1.0, 0.01) var death_loss_fraction := 0.25
@@ -23,8 +30,11 @@ const ENEMY_SCENE := preload("res://scenes/enemy.tscn")
 
 var _spawn_timer := 0.0
 var _hud: Label
+var _gem_hud: GemCounter
+var _upgrades_hud: Label
 var _results: ResultsScreen
 var _return_prompt: ReturnPrompt
+var _pause_menu: PauseMenu
 var _gate := SurfaceGate.new()
 var _ended := false
 var _max_row := 0
@@ -45,20 +55,31 @@ func _ready() -> void:
 		if Save.is_unlocked(def):
 			pool.append(def)
 	terrain.upgrade_defs = pool
+	_spawn_timer = spawn_cooloff
 	drill.capture_baseline()
 	drill.hp = drill.max_hp
-	# Start parked on the ground line, matching the hub drill.
-	drill.position = Vector2(0.0, -12.0)
+	drill.position = SPAWN
 	camera.position = drill.position
 	# Draw the first frame correctly so the scene change doesn't flash.
 	terrain.set_view(Rect2(camera.position - get_viewport_rect().size * 0.5, get_viewport_rect().size))
 	drill.died.connect(_on_player_died)
 	var layer := CanvasLayer.new()
+	# One HUD line: HP and depth, the gem counter (its own label so it can pulse), held upgrades.
+	var hud_row := HBoxContainer.new()
+	hud_row.position = Vector2(12, 8)
+	hud_row.add_theme_constant_override("separation", 32)
 	_hud = Label.new()
-	_hud.position = Vector2(12, 8)
-	layer.add_child(_hud)
+	_gem_hud = GemCounter.new()
+	_upgrades_hud = Label.new()
+	for label in [_hud, _gem_hud, _upgrades_hud]:
+		hud_row.add_child(label)
+	layer.add_child(hud_row)
+	var meter := WeaponMeter.new()
+	layer.add_child(meter)
+	meter.setup(drill)
+	meter.position = Vector2(12, get_viewport_rect().size.y - 48.0)
 	add_child(layer)
-	terrain.gem_collected.connect(_on_gem_collected)
+	terrain.gem_broken.connect(_on_gem_broken)
 	terrain.upgrade_collected.connect(_on_upgrade_collected)
 	terrain.barrier_broken.connect(_on_barrier_broken)
 	var effects := BarrierEffects.new()
@@ -73,12 +94,18 @@ func _ready() -> void:
 	_return_prompt.confirmed.connect(_on_return_confirmed)
 	_return_prompt.declined.connect(_on_return_declined)
 	add_child(_return_prompt)
+	_pause_menu = PauseMenu.new()
+	_pause_menu.quit.connect(_on_pause_quit)
+	add_child(_pause_menu)
 	_update_hud()
+	Reticle.apply()
 
 
 func _exit_tree() -> void:
+	Reticle.clear()
 	if DevMode.run == self:
 		DevMode.run = null
+	$Undergroundmusic.stop()
 
 
 func _process(delta: float) -> void:
@@ -92,15 +119,28 @@ func _process(delta: float) -> void:
 	_update_hud()
 	if not _ended and _gate.update(terrain.world_to_cell(drill.position).y):
 		_return_prompt.open()
+#underground music start
+	if $Undergroundmusic.playing == false:
+		$Undergroundmusic.play()
+
+## Esc opens the pause menu. Unhandled input on a node that stops while paused, so Esc never opens
+## it over the return prompt, the results screen or the dev panel: they pause the game and take Esc
+## in _input first. Never after the run has ended.
+func _unhandled_input(event: InputEvent) -> void:
+	if _ended or get_tree().paused or not (event is InputEventKey) or not event.pressed or event.echo:
+		return
+	if event.physical_keycode == KEY_ESCAPE:
+		get_viewport().set_input_as_handled()
+		_pause_menu.open()
 
 
 func _try_spawn() -> void:
 	if DevMode.spawning_paused or enemy_defs.is_empty() or get_tree().get_nodes_in_group("enemies").size() >= max_enemies:
 		return
-	if terrain.world_to_cell(drill.position).y < spawn_min_row:
-		return
 	# Underground, and never on the far side of an unbroken barrier.
-	var pos := terrain.spawn_position(drill.position, randf() * TAU, spawn_distance)
+	var pos := terrain.find_spawn_position(drill.position, spawn_distance, min_spawn_distance)
+	if pos == Vector2.INF:
+		return
 	var enemy: Enemy = ENEMY_SCENE.instantiate()
 	enemy.setup(enemy_defs.pick_random(), terrain, drill)
 	enemy.position = pos
@@ -108,9 +148,23 @@ func _try_spawn() -> void:
 	add_child(enemy)
 
 
+## Each broken gem gets its own shards, so gems that break together each play the whole effect.
+## The gem counts only once its shards are absorbed into the drill.
+func _on_gem_broken(def: GemDef, at: Vector2) -> void:
+	var shards := GemShards.new()
+	shards.absorbed.connect(_on_gem_collected)
+	add_child(shards)
+	shards.setup(def, at, drill)
+
+
+## A gem's shards reached the drill. Gems still absorbing when the run ends don't count.
 func _on_gem_collected(def: GemDef) -> void:
+	if _ended:
+		return
 	_gems[def.display_name] = _gems.get(def.display_name, 0) + 1
 	_gem_value += def.value
+	_update_hud()
+	_gem_hud.pulse()
 
 
 func _on_barrier_broken(_layer: int, payout: int, _at: Vector2) -> void:
@@ -157,6 +211,14 @@ func _end_run(title: String, died: bool) -> void:
 	_results.show_results(RunSummary.build_text(title, stats, _gem_value, lost, Save.money, died))
 
 
+## Quit from the pause menu abandons the run: back to the hub with nothing saved. It skips _end_run
+## on purpose, since Save.bank() there is the only place a run writes to the save.
+func _on_pause_quit() -> void:
+	_ended = true
+	get_tree().paused = false
+	get_tree().change_scene_to_file("res://scenes/surface.tscn")
+
+
 func _on_retry() -> void:
 	get_tree().paused = false
 	get_tree().change_scene_to_file("res://scenes/surface.tscn")
@@ -166,6 +228,6 @@ func _update_hud() -> void:
 	var row := maxi(terrain.world_to_cell(drill.position).y, 0)
 	_max_row = maxi(_max_row, row)
 	var stacks := "    ".join(_upgrades.values().map(func(u: Dictionary) -> String: return "%s x%d" % [u["name"], u["stacks"]]))
-	_hud.text = "HP %d / %d    Depth %d (%s)    Gems %d (value %d)    %s" % [
-		maxf(drill.hp, 0.0), drill.max_hp, row, terrain.layer_name(row),
-		_gems.values().reduce(func(a: int, b: int) -> int: return a + b, 0), _gem_value, stacks]
+	_hud.text = "HP %d / %d    Depth %d (%s)" % [maxf(drill.hp, 0.0), drill.max_hp, row, terrain.layer_name(row)]
+	_gem_hud.show_counts(_gems.values().reduce(func(a: int, b: int) -> int: return a + b, 0), _gem_value)
+	_upgrades_hud.text = stacks

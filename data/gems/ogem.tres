@@ -1,12 +1,19 @@
 [gd_resource type="Resource" script_class="GemDef" format=3 uid="uid://c8xl7surtiwtm"]
 
 [ext_resource type="Script" uid="uid://c0r1u8or718xh" path="res://scripts/data/gem_def.gd" id="1"]
-[ext_resource type="Texture2D" uid="uid://dsq8y834cnckw" path="res://assets/sprites/trinket_bone.png" id="2_qkx1t"]
+[ext_resource type="Texture2D" uid="uid://m2xk47i7lagy" path="res://assets/sprites/gem4.png" id="sprite"]
+[ext_resource type="Texture2D" uid="uid://bg020i8e7vy5i" path="res://assets/sprites/gem4-fracture.png" id="frac"]
+[ext_resource type="Texture2D" uid="uid://c25etml8plo32" path="res://assets/sprites/gem4-shard-1.png" id="s1"]
+[ext_resource type="Texture2D" uid="uid://dmux2uuygrvi1" path="res://assets/sprites/gem4-shard-2.png" id="s2"]
+[ext_resource type="Texture2D" uid="uid://cqo5278wwygfw" path="res://assets/sprites/gem4-shard-3.png" id="s3"]
 
 [resource]
 script = ExtResource("1")
+display_name = "Topaz"
 value = 50
 durability = 60.0
 min_layer = 2
-sprite = ExtResource("2_qkx1t")
-color = Color(0.4, 0.9, 0.95, 1)
+sprite = ExtResource("sprite")
+color = Color(1, 0.6, 0.15, 1)
+fracture_sheet = ExtResource("frac")
+shards = Array[Texture2D]([ExtResource("s1"), ExtResource("s2"), ExtResource("s3")])

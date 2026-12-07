@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://dsq8y834cnckw"
-path="res://.godot/imported/trinket_bone.png-f2230595345d5788ce42189383c397fb.ctex"
+uid="uid://dljnmuw44i1s4"
+path="res://.godot/imported/gem5-fracture.png-02680186c6db78f60028c77056627ae8.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://assets/sprites/trinket_bone.png"
-dest_files=["res://.godot/imported/trinket_bone.png-f2230595345d5788ce42189383c397fb.ctex"]
+source_file="res://assets/sprites/gem5-fracture.png"
+dest_files=["res://.godot/imported/gem5-fracture.png-02680186c6db78f60028c77056627ae8.ctex"]
 
 [params]
 

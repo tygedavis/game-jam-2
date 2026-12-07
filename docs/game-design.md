@@ -37,7 +37,7 @@ A 2D side-view roguelite with upgrade items found buried in the ground. You play
 - Attacking is player-issued: hold left click to fire projectiles toward the mouse cursor. Upgrades add or modify them.
 - **Dig and attack are separate.** Digging is automatic on dirt contact (dirt takes damage against its layer hardness and breaks). The attack is a ranged projectile aimed at the mouse cursor (hold left click); it hits the first enemy in its path and stops at solid dirt. For now dig power is derived from the attack stats (damage / interval), so attack upgrades also speed up digging.
 - Because of this, dig power and attack power are still tied together. A layer's hardness acts as a soft block when the drill's attack damage can't break it effectively. Keep this in mind when designing upgrades: some may affect only dirt or only enemies, but the base stats are shared.
-- **Burrowers:** most enemies dig through the dirt toward the player. They tunnel through terrain themselves, so they can come from any direction, including through undisturbed ground.
+- **Burrowers:** most enemies dig through the dirt toward the player. They tunnel through terrain themselves, so they can come from any direction, including through undisturbed ground. Enemies are solid to each other: they queue up and spread out instead of stacking on one spot, so the enemy a shot hits is always the visible one.
 - **Tunnel dwellers:** some enemies live in pre-dug tunnels that exist before the player arrives and do something unique with them (behavior TBD, e.g. patrolling, ambushing, using the tunnel network as cover or shortcuts). These give each layer places that feel inhabited.
 
 ### Progression (two tiers)

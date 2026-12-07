@@ -48,6 +48,7 @@ A 2D side-view roguelite with upgrade items found buried in the ground. You play
 ### Run end and death
 - A run ends when the player chooses to return to the surface, or when they die.
 - **Voluntary return:** dig back up to the ground line (after having been underground) and a "Return to the surface?" prompt opens; Space confirms, Esc or the Keep digging button declines and the run continues. It reopens only after the drill goes underground again. There is no fee or delay: the cost is the trip back up while burrowers chase you. Returning keeps all loot.
+- **Ground line is a ceiling:** in a run the drill can drive along the ground line but never rise above it into the sky (this holds at the start of a run, after declining the prompt, and with dev noclip).
 - **Death:** the player loses 25% of the run's total value (gems and barrier payouts, rounded down; `death_loss_fraction` on `Main`) and banks the rest. Never a full wipe.
 - Both endings show a run summary; the bottom of it shows what was earned versus what is kept (`Earned`, `Lost` on death only, `You keep`, `Banked`).
 

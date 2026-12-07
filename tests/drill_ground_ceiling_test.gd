@@ -1,5 +1,5 @@
 extends SceneTree
-## Headless tests: the drill can't rise above the ground line into the sky ("flying").
+## Headless tests: the drill can't rise above the ground line into the sky ("flying") or glide along it.
 ## Run: godot --headless --path . --script tests/drill_ground_ceiling_test.gd
 
 var _failed := false
@@ -14,11 +14,13 @@ func _check(test_name: String, ok: bool) -> void:
 func _init() -> void:
 	await process_frame
 	test_cannot_fly_from_spawn()
-	test_drives_along_surface()
+	test_cannot_drive_along_surface()
+	test_drives_sideways_underground()
 	test_climbs_out_of_hole_to_ground_line()
 	test_noclip_cannot_fly()
 	await test_up_at_spawn_does_not_flip()
 	await test_up_underground_still_faces_up()
+	await test_sideways_at_spawn_does_not_flip()
 	quit(1 if _failed else 0)
 
 
@@ -58,11 +60,24 @@ func test_cannot_fly_from_spawn() -> void:
 	_free([d, t])
 
 
-func test_drives_along_surface() -> void:
+func test_cannot_drive_along_surface() -> void:
 	var t := _terrain()
 	var d := _drill(t, Vector2(200, -12))
 	d._move_axis(Vector2(40, 0))
-	_check("surface: can still drive sideways", is_equal_approx(d.position.x, 240.0))
+	_check("surface: can't drive sideways along the ground line", is_equal_approx(d.position.x, 200.0))
+	d._move_axis(Vector2(-40, 0))
+	_check("surface: can't drive the other way either", is_equal_approx(d.position.x, 200.0))
+	_free([d, t])
+
+
+## Below the ground line the drill moves sideways as usual (here along a dug tunnel in row 2).
+func test_drives_sideways_underground() -> void:
+	var t := _terrain()
+	for x in range(0, 4):
+		t.damage(Vector2i(x, 2), 1.0e9)
+	var d := _drill(t, Vector2(16, 80))
+	d._move_axis(Vector2(40, 0))
+	_check("underground: drives sideways along a tunnel", is_equal_approx(d.position.x, 56.0))
 	_free([d, t])
 
 
@@ -82,8 +97,10 @@ func test_noclip_cannot_fly() -> void:
 	var d := _drill(t, Vector2(16, -12))
 	dev.set_flag(&"noclip", true)
 	d._move_axis(Vector2(0, -50))
+	d._move_axis(Vector2(50, 0))
 	dev.set_flag(&"noclip", false)
 	_check("noclip: still capped at the ground line", is_equal_approx(d.position.y, d.surface_y()))
+	_check("noclip: still can't drive along the ground line", is_equal_approx(d.position.x, 16.0))
 	_free([d, t])
 
 
@@ -100,6 +117,18 @@ func test_up_at_spawn_does_not_flip() -> void:
 	var d := _drill(t, Vector2(16, -12))
 	await _hold_up()
 	_check("spawn: pressing up keeps the drill facing down", d.facing == Vector2i.DOWN)
+	_free([d, t])
+
+
+func test_sideways_at_spawn_does_not_flip() -> void:
+	var t := _terrain()
+	var d := _drill(t, Vector2(16, -12))
+	Input.action_press("ui_right")
+	for i in 3:
+		await physics_frame
+	Input.action_release("ui_right")
+	_check("spawn: pressing right keeps the drill facing down", d.facing == Vector2i.DOWN)
+	_check("spawn: pressing right doesn't move the drill", is_equal_approx(d.position.x, 16.0))
 	_free([d, t])
 
 

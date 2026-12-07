@@ -14,6 +14,8 @@ const _LABELS := [[&"invincible", "invincible"], [&"noclip", "noclip"],
 var invincible := false
 var noclip := false
 var spawning_paused := false
+## Shows the dev panel's performance overlay. A viewing aid, not a cheat, so not in _LABELS.
+var perf_overlay := false
 ## Set through set_infinite_money(), which also starts or ends the save sandbox.
 var infinite_money := false
 ## The active run (Main) while one is open, else null. Main sets and clears it.

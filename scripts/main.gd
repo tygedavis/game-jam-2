@@ -11,6 +11,9 @@ const ENEMY_SCENE := preload("res://scenes/enemy.tscn")
 @export var max_enemies := 25
 ## Spawn distance from the player, in pixels (just off screen).
 @export var spawn_distance := 700.0
+## Enemies never spawn closer than this to the player, in pixels. Spawn spots pulled in by the
+## surface or a barrier are re-picked; if none is far enough, that spawn is skipped.
+@export var min_spawn_distance := 450.0
 ## Seconds after a run starts before the first enemy spawns. Time-based, so staying near the
 ## surface doesn't keep the player safe.
 @export var spawn_cooloff := 8.0
@@ -103,7 +106,9 @@ func _try_spawn() -> void:
 	if DevMode.spawning_paused or enemy_defs.is_empty() or get_tree().get_nodes_in_group("enemies").size() >= max_enemies:
 		return
 	# Underground, and never on the far side of an unbroken barrier.
-	var pos := terrain.spawn_position(drill.position, randf() * TAU, spawn_distance)
+	var pos := terrain.find_spawn_position(drill.position, spawn_distance, min_spawn_distance)
+	if pos == Vector2.INF:
+		return
 	var enemy: Enemy = ENEMY_SCENE.instantiate()
 	enemy.setup(enemy_defs.pick_random(), terrain, drill)
 	enemy.position = pos

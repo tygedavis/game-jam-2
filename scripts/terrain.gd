@@ -180,6 +180,17 @@ func spawn_position(player: Vector2, angle: float, distance: float, size := 0.0)
 	return pos
 
 
+## Like spawn_position, at a random angle, but re-picks the angle when clamping (near the
+## surface, or in a thin band above a barrier) pulls the spot closer than `min_distance` to the
+## player. Returns Vector2.INF if no try out of `tries` lands far enough away.
+func find_spawn_position(player: Vector2, distance: float, min_distance: float, size := 0.0, tries := 12) -> Vector2:
+	for i in tries:
+		var pos := spawn_position(player, randf() * TAU, distance, size)
+		if pos.distance_to(player) >= min_distance:
+			return pos
+	return Vector2.INF
+
+
 ## World y of the first unbroken barrier strictly below `from_y`.
 func next_barrier_y(from_y: float) -> float:
 	var layer := maxi(floori(from_y / float(profile.layer_height * TILE)) + 1, 1)

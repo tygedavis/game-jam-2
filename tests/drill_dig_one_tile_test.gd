@@ -18,6 +18,7 @@ func _init() -> void:
 	test_sideways_straddling_digs_one_tile()
 	test_straddling_still_advances()
 	test_open_edge_digs_nothing()
+	test_run_spawn_faces_one_tile()
 	quit(1 if _failed else 0)
 
 
@@ -115,4 +116,26 @@ func test_open_edge_digs_nothing() -> void:
 	var t := _terrain()
 	var d := _drill(t, Vector2(32, 32), Vector2i.LEFT)
 	_check("open edge: no dig target", d.dig_target(Rect2(16, 20, 4, 24)) == null)
+	_free([d, t])
+
+
+## The run starts with the drill centred on a tile column, so digging down from spawn works on one
+## tile and goes straight in without moving sideways first.
+func test_run_spawn_faces_one_tile() -> void:
+	var t := Terrain.new()
+	t.profile = TerrainProfile.new()
+	root.add_child(t)
+	var spawn: Vector2 = load("res://scripts/main.gd").SPAWN
+	var d := _drill(t, spawn, Vector2i.DOWN)
+	var bottom := Rect2(d.rect().position.x, d.rect().end.y, d.rect().size.x, d.dig_contact)
+	var first := t.world_to_cell(bottom.position)
+	var last := t.world_to_cell(bottom.end - Vector2(0.01, 0.01))
+	_check("spawn: the drill's nose faces exactly one tile", first.x == last.x)
+	var start_y := d.position.y
+	for i in 600:
+		d._dig(0.05)
+		d._move_axis(Vector2(0, 2))
+		if d.position.y >= start_y + Terrain.TILE:
+			break
+	_check("spawn: digs straight down without moving sideways", d.position.y >= start_y + Terrain.TILE)
 	_free([d, t])

@@ -2,6 +2,9 @@ extends Node2D
 ## Boots straight into a run (see docs/prototype-plan.md).
 
 const ENEMY_SCENE := preload("res://scenes/enemy.tscn")
+## Where the drill starts: parked on the ground line, matching the hub drill, and centred on a tile
+## column so its nose faces one tile and digging straight down needs no sideways nudge first (#19).
+const SPAWN := Vector2(Terrain.TILE * 0.5, -12.0)
 
 ## Enemy types that can spawn. Edit in main.tscn.
 @export var enemy_defs: Array[EnemyDef] = []
@@ -54,8 +57,7 @@ func _ready() -> void:
 	_spawn_timer = spawn_cooloff
 	drill.capture_baseline()
 	drill.hp = drill.max_hp
-	# Start parked on the ground line, matching the hub drill.
-	drill.position = Vector2(0.0, -12.0)
+	drill.position = SPAWN
 	camera.position = drill.position
 	# Draw the first frame correctly so the scene change doesn't flash.
 	terrain.set_view(Rect2(camera.position - get_viewport_rect().size * 0.5, get_viewport_rect().size))

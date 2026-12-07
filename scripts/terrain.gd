@@ -43,6 +43,10 @@ var capped_upgrade_ids := {}
 @export var barrier_hp_multiplier := 15.0
 ## Money for breaking the barrier into layer k is barrier_payout_base * k.
 @export var barrier_payout_base := 100
+## How long an exposed gem shakes each time it is hit, in seconds.
+@export var gem_shake_time := 0.12
+## How far an exposed gem shakes when hit, in pixels.
+@export var gem_shake_px := 1.5
 
 var _seed := 0
 var _barriers_hp := {} # layer -> remaining HP (only barriers that have been hit)
@@ -51,6 +55,7 @@ var _override_by_layer := {}
 var _tiles := {} # Vector2i -> current HP (<= 0 means dug out)
 var _gem_hp := {} # Vector2i -> remaining gem durability (only gems that have been hit)
 var _gems_done := {} # Vector2i -> true once a gem has been collected
+var _gem_hit_at := {} # Vector2i -> Time.get_ticks_msec() of the gem's latest hit (drives the shake)
 var _view := Rect2()
 
 
@@ -254,12 +259,26 @@ func damage(cell: Vector2i, amount: float, collect := false) -> bool:
 	var def := gem_at(cell)
 	var left := maxf(_gem_hp.get(cell, def.durability) - amount, 0.0)
 	_gem_hp[cell] = left
+	_gem_hit_at[cell] = Time.get_ticks_msec()
 	queue_redraw()
 	if left > 0.0:
 		return false
 	_gems_done[cell] = true
+	_gem_hit_at.erase(cell)
 	gem_collected.emit(def)
 	return true
+
+
+## How far the gem in this tile is shaken from its spot right now (zero unless it was just hit).
+## Whole pixels, so the pixel art stays crisp.
+func gem_shake_offset(cell: Vector2i) -> Vector2:
+	if not _gem_hit_at.has(cell) or gem_shake_time <= 0.0:
+		return Vector2.ZERO
+	var t := (Time.get_ticks_msec() - int(_gem_hit_at[cell])) / 1000.0
+	if t >= gem_shake_time:
+		return Vector2.ZERO
+	var fade := 1.0 - t / gem_shake_time
+	return (Vector2(sin(t * 90.0), cos(t * 70.0)) * gem_shake_px * fade).round()
 
 
 ## The gem buried in this tile, or null. Deterministic per run from the cell.
@@ -387,12 +406,9 @@ func _draw() -> void:
 			var gem := gem_at(cell)
 			if gem == null or _gems_done.has(cell):
 				continue
-			# A gem is drawn in its tile; once exposed, a bar shows its remaining durability.
-			var frac := gem_fraction(cell)
-			var center := Vector2(x + 0.5, y + 0.5) * TILE
-			gem.draw_at(self, center, TILE)
-			if hp <= 0.0 and frac < 1.0:
-				draw_rect(Rect2(center + Vector2(-12, 12), Vector2(24.0 * frac, 3)), Color(0.4, 1.0, 0.5))
+			# A gem is drawn in its tile, cracking more as it is dug out and shaking briefly on each hit.
+			var center := Vector2(x + 0.5, y + 0.5) * TILE + gem_shake_offset(cell)
+			gem.draw_breaking_at(self, center, TILE, gem_fraction(cell))
 	_draw_barriers()
 
 

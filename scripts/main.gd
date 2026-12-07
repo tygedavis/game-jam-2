@@ -67,7 +67,6 @@ func _ready() -> void:
 	meter.setup(drill)
 	meter.position = Vector2(12, get_viewport_rect().size.y - 48.0)
 	add_child(layer)
-	terrain.gem_collected.connect(_on_gem_collected)
 	terrain.gem_broken.connect(_on_gem_broken)
 	terrain.upgrade_collected.connect(_on_upgrade_collected)
 	terrain.barrier_broken.connect(_on_barrier_broken)
@@ -124,13 +123,18 @@ func _try_spawn() -> void:
 
 
 ## Each broken gem gets its own shards, so gems that break together each play the whole effect.
+## The gem counts only once its shards are absorbed into the drill.
 func _on_gem_broken(def: GemDef, at: Vector2) -> void:
 	var shards := GemShards.new()
+	shards.absorbed.connect(_on_gem_collected)
 	add_child(shards)
 	shards.setup(def, at, drill)
 
 
+## A gem's shards reached the drill. Gems still absorbing when the run ends don't count.
 func _on_gem_collected(def: GemDef) -> void:
+	if _ended:
+		return
 	_gems[def.display_name] = _gems.get(def.display_name, 0) + 1
 	_gem_value += def.value
 

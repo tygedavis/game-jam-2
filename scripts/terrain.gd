@@ -7,8 +7,8 @@ extends Node2D
 ## LayerDef override. Dirt is drawn from tile textures (TerrainProfile / LayerDef), or flat colours if none.
 ## @tool so the editor shows a preview of each layer's tiles (see _draw_preview).
 
-signal gem_collected(def: GemDef)
-## A gem was dug out and broke at `at` (world position, the centre of its tile).
+## A gem was dug out and broke at `at` (world position, the centre of its tile). It is not counted
+## yet: Main counts it once its shards have been absorbed into the drill (see GemShards).
 signal gem_broken(def: GemDef, at: Vector2)
 signal upgrade_collected(def: UpgradeItemDef)
 ## A barrier took damage. `fraction` is its remaining HP (0..1); `at` is on the wall.
@@ -268,7 +268,6 @@ func damage(cell: Vector2i, amount: float, collect := false) -> bool:
 	_gems_done[cell] = true
 	_gem_hit_at.erase(cell)
 	gem_broken.emit(def, (Vector2(cell) + Vector2(0.5, 0.5)) * TILE)
-	gem_collected.emit(def)
 	return true
 
 

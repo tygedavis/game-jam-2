@@ -122,8 +122,8 @@ func _apply_buffs() -> void:
 func _physics_process(delta: float) -> void:
 	_invuln = maxf(_invuln - delta, 0.0)
 	var input := _read_input()
-	# Pressing up while resting on the ground line goes nowhere, so don't flip the drill to face the sky.
-	if input != Vector2i.ZERO and not (input == Vector2i.UP and position.y <= surface_y()):
+	# On the ground line only digging down goes anywhere, so don't flip the drill to face the sky or sideways.
+	if input != Vector2i.ZERO and (input == Vector2i.DOWN or not on_ground_line()):
 		facing = input
 	var step := Vector2(input) * speed * delta
 	_move_axis(Vector2(step.x, 0))
@@ -156,6 +156,10 @@ func _move_axis(offset: Vector2) -> void:
 	# The sky is open air, so nothing else stops the drill going up there: cap the climb at the
 	# ground line, or a player who never digs down (or declines the return prompt) can fly.
 	offset.y = maxf(offset.y, minf(surface_y() - position.y, 0.0))
+	# Nor can it drive along the ground line: the sky gives nothing to dig, so gliding there would
+	# skip digging entirely (at run start or after declining the return prompt). Dig down instead.
+	if on_ground_line():
+		offset.x = 0.0
 	if offset == Vector2.ZERO:
 		return
 	var target := position + offset
@@ -182,6 +186,11 @@ func _move_axis(offset: Vector2) -> void:
 ## Highest the drill's center may go: resting on the ground line.
 func surface_y() -> float:
 	return GROUND_Y - _half.y
+
+
+## True while the drill rests on the ground line (out of the ground, in the sky row).
+func on_ground_line() -> bool:
+	return position.y <= surface_y() + 0.001
 
 
 ## True if moving to `center` would newly overlap an enemy (enemies are solid).

@@ -27,6 +27,8 @@ const ENEMY_SCENE := preload("res://scenes/enemy.tscn")
 
 var _spawn_timer := 0.0
 var _hud: Label
+var _gem_hud: GemCounter
+var _upgrades_hud: Label
 var _results: ResultsScreen
 var _return_prompt: ReturnPrompt
 var _gate := SurfaceGate.new()
@@ -59,15 +61,22 @@ func _ready() -> void:
 	terrain.set_view(Rect2(camera.position - get_viewport_rect().size * 0.5, get_viewport_rect().size))
 	drill.died.connect(_on_player_died)
 	var layer := CanvasLayer.new()
+	# One HUD line: HP and depth, the gem counter (its own label so it can pulse), held upgrades.
+	var hud_row := HBoxContainer.new()
+	hud_row.position = Vector2(12, 8)
+	hud_row.add_theme_constant_override("separation", 32)
 	_hud = Label.new()
-	_hud.position = Vector2(12, 8)
-	layer.add_child(_hud)
+	_gem_hud = GemCounter.new()
+	_upgrades_hud = Label.new()
+	for label in [_hud, _gem_hud, _upgrades_hud]:
+		hud_row.add_child(label)
+	layer.add_child(hud_row)
 	var meter := WeaponMeter.new()
 	layer.add_child(meter)
 	meter.setup(drill)
 	meter.position = Vector2(12, get_viewport_rect().size.y - 48.0)
 	add_child(layer)
-	terrain.gem_collected.connect(_on_gem_collected)
+	terrain.gem_broken.connect(_on_gem_broken)
 	terrain.upgrade_collected.connect(_on_upgrade_collected)
 	terrain.barrier_broken.connect(_on_barrier_broken)
 	var effects := BarrierEffects.new()
@@ -122,9 +131,23 @@ func _try_spawn() -> void:
 	add_child(enemy)
 
 
+## Each broken gem gets its own shards, so gems that break together each play the whole effect.
+## The gem counts only once its shards are absorbed into the drill.
+func _on_gem_broken(def: GemDef, at: Vector2) -> void:
+	var shards := GemShards.new()
+	shards.absorbed.connect(_on_gem_collected)
+	add_child(shards)
+	shards.setup(def, at, drill)
+
+
+## A gem's shards reached the drill. Gems still absorbing when the run ends don't count.
 func _on_gem_collected(def: GemDef) -> void:
+	if _ended:
+		return
 	_gems[def.display_name] = _gems.get(def.display_name, 0) + 1
 	_gem_value += def.value
+	_update_hud()
+	_gem_hud.pulse()
 
 
 func _on_barrier_broken(_layer: int, payout: int, _at: Vector2) -> void:
@@ -180,6 +203,6 @@ func _update_hud() -> void:
 	var row := maxi(terrain.world_to_cell(drill.position).y, 0)
 	_max_row = maxi(_max_row, row)
 	var stacks := "    ".join(_upgrades.values().map(func(u: Dictionary) -> String: return "%s x%d" % [u["name"], u["stacks"]]))
-	_hud.text = "HP %d / %d    Depth %d (%s)    Gems %d (value %d)    %s" % [
-		maxf(drill.hp, 0.0), drill.max_hp, row, terrain.layer_name(row),
-		_gems.values().reduce(func(a: int, b: int) -> int: return a + b, 0), _gem_value, stacks]
+	_hud.text = "HP %d / %d    Depth %d (%s)" % [maxf(drill.hp, 0.0), drill.max_hp, row, terrain.layer_name(row)]
+	_gem_hud.show_counts(_gems.values().reduce(func(a: int, b: int) -> int: return a + b, 0), _gem_value)
+	_upgrades_hud.text = stacks

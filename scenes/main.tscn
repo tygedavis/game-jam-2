@@ -40,6 +40,7 @@ script = ExtResource("sprite_script")
 [node name="Camera2D" type="Camera2D" parent="." unique_id=1165261721]
 
 [node name="Undergroundmusic" type="AudioStreamPlayer2D" parent="." unique_id=1708162162]
+process_mode = 3
 stream = ExtResource("18_dp3eg")
 volume_db = -6.804
 max_distance = 9.223372e+18

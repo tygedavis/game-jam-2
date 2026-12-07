@@ -46,6 +46,27 @@ between the surface and runs until you turn them off or quit.
 Dev mode lives in `scripts/dev/` (the small `DevMode` autoload in `scripts/dev_mode.gd` holds the toggles). Nothing outside that
 folder may reference it; `tests/dev_isolation_test.gd` checks this.
 
+## Sound effects
+Gameplay code plays sounds by name: `Sfx.play(&"dirt_break")`. The `Sfx` autoload (`scripts/sfx.gd`) reads every sound from
+`data/sfx_library.tres`. These sounds are already defined and wired up in `main.gd`, but have no clips yet, so they are silent:
+`dirt_break`, `gem_collect`, `barrier_hit`, `barrier_break`, `shoot`, `enemy_die`, `player_hurt`.
+
+**Give an existing sound a clip:** drop the file(s) in `assets/audio/sfx/` (WAV for short effects), open
+`data/sfx_library.tres` in the inspector, and drag them into that sound's `streams`. Add two or three takes and one is
+picked at random each time.
+
+**Add a new sound:** add an `SfxDef` entry to the library with a unique `name`, then call `Sfx.play(&"that_name")` where it
+happens (preferably by connecting a signal in `main.gd`'s `_connect_sounds()`). Per-sound settings:
+- `volume_db`, `random_pitch` (1.1 is about ±10%), `random_volume_db`
+- `max_voices`: how many copies can overlap
+- `min_interval`: ignores calls closer together than this, for things that fire every frame
+- `bus`: `SFX` by default. Music plays on the `Music` bus (`default_bus_layout.tres`)
+
+A sound with no clips, or a missing clip, is skipped silently; an unknown name warns once. `tests/sfx_test.gd` checks the library.
+Audio is silenced in headless runs (CI) by the `HeadlessAudio` autoload, which clears each player's stream as it enters the
+tree. So never set a player's `stream` in code after it is in the tree: that bypasses the guard and fails CI's export launch
+check with "resources still in use at exit".
+
 ## Production builds
 Always export release builds with the wrapper, so developer mode is left out entirely (not just hidden):
 

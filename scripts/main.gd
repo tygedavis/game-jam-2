@@ -75,7 +75,19 @@ func _ready() -> void:
 	_return_prompt.confirmed.connect(_on_return_confirmed)
 	_return_prompt.declined.connect(_on_return_declined)
 	add_child(_return_prompt)
+	_connect_sounds()
 	_update_hud()
+
+
+## Every gameplay sound effect in the run, in one place. Names are entries in data/sfx_library.tres;
+## a sound with no clips yet is silent, so new hooks can go in before the audio exists.
+func _connect_sounds() -> void:
+	terrain.tile_broken.connect(func(_cell: Vector2i) -> void: Sfx.play(&"dirt_break"))
+	terrain.gem_collected.connect(func(_def: GemDef) -> void: Sfx.play(&"gem_collect"))
+	terrain.barrier_hit.connect(func(_layer: int, _fraction: float, _at: Vector2) -> void: Sfx.play(&"barrier_hit"))
+	terrain.barrier_broken.connect(func(_layer: int, _payout: int, _at: Vector2) -> void: Sfx.play(&"barrier_break"))
+	drill.shot_fired.connect(func() -> void: Sfx.play(&"shoot"))
+	drill.hurt.connect(func() -> void: Sfx.play(&"player_hurt"))
 
 
 func _exit_tree() -> void:
@@ -132,6 +144,7 @@ func _on_upgrade_collected(def: UpgradeItemDef) -> void:
 
 func _on_enemy_killed(_def: EnemyDef, _at: Vector2) -> void:
 	_kills += 1
+	Sfx.play(&"enemy_die")
 
 
 func _on_player_died() -> void:

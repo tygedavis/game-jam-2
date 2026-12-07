@@ -1,0 +1,45 @@
+[gd_resource type="Resource" script_class="SfxLibrary" format=3]
+
+[ext_resource type="Script" path="res://scripts/data/sfx_library.gd" id="1"]
+[ext_resource type="Script" path="res://scripts/data/sfx_def.gd" id="2"]
+
+[sub_resource type="Resource" id="SfxDef_dirt_break"]
+script = ExtResource("2")
+name = &"dirt_break"
+max_voices = 4
+min_interval = 0.05
+
+[sub_resource type="Resource" id="SfxDef_gem_collect"]
+script = ExtResource("2")
+name = &"gem_collect"
+max_voices = 4
+
+[sub_resource type="Resource" id="SfxDef_barrier_hit"]
+script = ExtResource("2")
+name = &"barrier_hit"
+max_voices = 2
+min_interval = 0.15
+
+[sub_resource type="Resource" id="SfxDef_barrier_break"]
+script = ExtResource("2")
+name = &"barrier_break"
+max_voices = 2
+
+[sub_resource type="Resource" id="SfxDef_shoot"]
+script = ExtResource("2")
+name = &"shoot"
+max_voices = 6
+
+[sub_resource type="Resource" id="SfxDef_enemy_die"]
+script = ExtResource("2")
+name = &"enemy_die"
+max_voices = 6
+
+[sub_resource type="Resource" id="SfxDef_player_hurt"]
+script = ExtResource("2")
+name = &"player_hurt"
+max_voices = 2
+
+[resource]
+script = ExtResource("1")
+sounds = Array[ExtResource("2")]([SubResource("SfxDef_dirt_break"), SubResource("SfxDef_gem_collect"), SubResource("SfxDef_barrier_hit"), SubResource("SfxDef_barrier_break"), SubResource("SfxDef_shoot"), SubResource("SfxDef_enemy_die"), SubResource("SfxDef_player_hurt")])

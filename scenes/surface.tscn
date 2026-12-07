@@ -36,3 +36,4 @@ anchor_bottom = true
 
 [node name="AudioStreamPlayer" type="AudioStreamPlayer2D" parent="." unique_id=1887370578]
 stream = ExtResource("7_gtwyy")
+bus = &"Music"

@@ -34,6 +34,7 @@ var _gem_hud: GemCounter
 var _upgrades_hud: Label
 var _results: ResultsScreen
 var _return_prompt: ReturnPrompt
+var _pause_menu: PauseMenu
 var _gate := SurfaceGate.new()
 var _ended := false
 var _max_row := 0
@@ -93,6 +94,9 @@ func _ready() -> void:
 	_return_prompt.confirmed.connect(_on_return_confirmed)
 	_return_prompt.declined.connect(_on_return_declined)
 	add_child(_return_prompt)
+	_pause_menu = PauseMenu.new()
+	_pause_menu.quit.connect(_on_pause_quit)
+	add_child(_pause_menu)
 	_update_hud()
 	Reticle.apply()
 
@@ -118,6 +122,17 @@ func _process(delta: float) -> void:
 #underground music start
 	if $Undergroundmusic.playing == false:
 		$Undergroundmusic.play()
+
+## Esc opens the pause menu. Unhandled input on a node that stops while paused, so Esc never opens
+## it over the return prompt, the results screen or the dev panel: they pause the game and take Esc
+## in _input first. Never after the run has ended.
+func _unhandled_input(event: InputEvent) -> void:
+	if _ended or get_tree().paused or not (event is InputEventKey) or not event.pressed or event.echo:
+		return
+	if event.physical_keycode == KEY_ESCAPE:
+		get_viewport().set_input_as_handled()
+		_pause_menu.open()
+
 
 func _try_spawn() -> void:
 	if DevMode.spawning_paused or enemy_defs.is_empty() or get_tree().get_nodes_in_group("enemies").size() >= max_enemies:
@@ -194,6 +209,14 @@ func _end_run(title: String, died: bool) -> void:
 	var stats := {"deepest": _max_row, "layer": terrain.layer_name(_max_row), "kills": _kills,
 		"gems": _gems, "upgrades": _upgrades, "barriers": _barriers_broken, "barrier_money": _barrier_money}
 	_results.show_results(RunSummary.build_text(title, stats, _gem_value, lost, Save.money, died))
+
+
+## Quit from the pause menu abandons the run: back to the hub with nothing saved. It skips _end_run
+## on purpose, since Save.bank() there is the only place a run writes to the save.
+func _on_pause_quit() -> void:
+	_ended = true
+	get_tree().paused = false
+	get_tree().change_scene_to_file("res://scenes/surface.tscn")
 
 
 func _on_retry() -> void:

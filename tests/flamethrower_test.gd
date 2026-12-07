@@ -27,6 +27,7 @@ func check(test_name: String, ok: bool) -> void:
 
 func _initialize() -> void:
 	await process_frame
+	_test_base_flame_spares_dirt()
 	_test_dirt_and_cone()
 	_test_enemies()
 	_test_gems_and_items_not_collected()
@@ -56,14 +57,35 @@ func _drill(t: Terrain, pos: Vector2) -> Drill:
 	return d
 
 
-## A flame hot enough to break any dirt tile in one step, with test-chosen reach.
+## A dirt-burning flame (as with the Path of the Volcano upgrade) hot enough to break any dirt tile
+## in one step, with test-chosen reach.
 func _weapon(range_px := 100.0, dirt := 1.0e6, enemy := 100.0) -> Weapon:
 	var def: WeaponDef = load("res://data/weapons/flamethrower.tres").duplicate(true)
 	var b := def.behavior as FlamethrowerBehavior
 	b.range_px = range_px
+	b.burns_dirt = true
 	b.dirt_damage_per_second = dirt
 	b.enemy_damage_per_second = enemy
 	return Weapon.create(def)
+
+
+func _test_base_flame_spares_dirt() -> void:
+	var t := _terrain()
+	var d := _drill(t, Vector2(16, 208))
+	var enemy := FakeEnemy.new()
+	enemy.box = Rect2(Vector2(60, 200), Vector2(16, 16))
+	enemy.add_to_group("enemies")
+	root.add_child(enemy)
+	var def: WeaponDef = load("res://data/weapons/flamethrower.tres").duplicate(true)
+	var b := def.behavior as FlamethrowerBehavior
+	check("base flamethrower does not burn dirt", not b.burns_dirt)
+	b.dirt_damage_per_second = 1.0e6 # would break any tile if dirt burning were on
+	var w := Weapon.create(def)
+	w.update(d, 1.0, true, Vector2.RIGHT)
+	check("base flame leaves dirt in the cone alone", t.is_dirt(Vector2i(1, 6)) and t.is_dirt(Vector2i(2, 6)))
+	check("base flame still hurts an enemy in the cone", enemy.taken > 0.0)
+	enemy.queue_free()
+	d.queue_free()
 
 
 func _test_dirt_and_cone() -> void:

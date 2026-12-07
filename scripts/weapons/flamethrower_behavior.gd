@@ -1,16 +1,20 @@
 class_name FlamethrowerBehavior
 extends WeaponBehavior
-## A short-range cone of fire. Burns dirt (through any thickness, up to range) and hurts enemies
-## continuously while held. It never collects: gems and cells holding an upgrade item are left for
-## the player to mine, and it cannot burn through an unbroken barrier.
+## A short-range cone of fire that hurts enemies continuously while held.
+## The base flamethrower does not touch dirt. With `burns_dirt` on (the Path of the Volcano upgrade,
+## #12) it also burns dirt through any thickness, up to range. It never collects: gems and cells
+## holding an upgrade item are left for the player to mine, and it cannot burn through an unbroken
+## barrier.
 ## TODO(#54): once upgrade items become pickups after their dirt breaks, remove the upgrade-item skip
-## in fire() and its test in tests/flamethrower_test.gd.
+## in _burn_dirt() and its test in tests/flamethrower_test.gd.
 
 ## How far the flame reaches, in pixels.
 @export var range_px := 96.0
 ## Half the width of the cone, in degrees.
 @export var cone_half_angle_degrees := 25.0
-## Damage per second to dirt tiles in the cone. Fixed here, not buffed by primary upgrades.
+## Whether the flame burns dirt. Off for the base flamethrower; an upgrade turns it on.
+@export var burns_dirt := false
+## Damage per second to dirt tiles in the cone, when `burns_dirt` is on. Fixed here, not buffed by primary upgrades.
 @export var dirt_damage_per_second := 60.0
 ## Damage per second to enemies in the cone.
 @export var enemy_damage_per_second := 30.0
@@ -24,6 +28,15 @@ func fire(drill: Drill, _weapon: Weapon, aim: Vector2, delta: float) -> void:
 	var terrain := drill.terrain
 	var half_angle := deg_to_rad(cone_half_angle_degrees)
 	var origin := drill.position
+	if burns_dirt:
+		_burn_dirt(terrain, origin, direction, half_angle, delta)
+	for node in drill.get_tree().get_nodes_in_group("enemies"):
+		var box: Rect2 = node.rect()
+		if _in_flame(origin, box.get_center(), direction, half_angle):
+			node.take_damage(enemy_damage_per_second * delta)
+
+
+func _burn_dirt(terrain: Terrain, origin: Vector2, direction: Vector2, half_angle: float, delta: float) -> void:
 	# Only cells inside the square around the drill that the flame can reach are worth checking.
 	var min_cell := terrain.world_to_cell(origin - Vector2(range_px, range_px))
 	var max_cell := terrain.world_to_cell(origin + Vector2(range_px, range_px))
@@ -38,10 +51,6 @@ func fire(drill: Drill, _weapon: Weapon, aim: Vector2, delta: float) -> void:
 			if terrain.barrier_layer_in_rect(Rect2(origin, Vector2.ZERO).expand(center)) >= 1:
 				continue # an unbroken barrier is in the way
 			terrain.damage(cell, dirt_damage_per_second * delta, false)
-	for node in drill.get_tree().get_nodes_in_group("enemies"):
-		var box: Rect2 = node.rect()
-		if _in_flame(origin, box.get_center(), direction, half_angle):
-			node.take_damage(enemy_damage_per_second * delta)
 
 
 func _in_flame(origin: Vector2, point: Vector2, direction: Vector2, half_angle: float) -> bool:

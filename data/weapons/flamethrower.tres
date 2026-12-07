@@ -8,6 +8,7 @@
 script = ExtResource("2")
 range_px = 96.0
 cone_half_angle_degrees = 25.0
+burns_dirt = false
 dirt_damage_per_second = 60.0
 enemy_damage_per_second = 30.0
 
@@ -21,7 +22,7 @@ resume_fraction = 0.25
 [resource]
 script = ExtResource("1")
 display_name = "Flamethrower"
-description = "Short-range flame that burns through dirt. Runs on a fuel timer."
+description = "Short-range cone of fire that scorches enemies. Runs on a fuel timer."
 slot = 1
 behavior = SubResource("Behavior")
 limiter = SubResource("Limiter")

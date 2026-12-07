@@ -216,8 +216,7 @@ func dig_power() -> float:
 	return attack_damage / attack_interval
 
 
-## Damages the dirt (and exposed gems) touching the drill's leading edge.
-## Breaking a gem out collects it.
+## Damages one tile on the drill's leading edge (see dig_target()). Breaking a gem out collects it.
 func _dig(delta: float) -> void:
 	var body_rect := Rect2(position - _half, _half * 2.0)
 	var contact_rect: Rect2
@@ -229,15 +228,38 @@ func _dig(delta: float) -> void:
 		contact_rect = Rect2(body_rect.position.x, body_rect.end.y, body_rect.size.x, dig_contact)
 	else:
 		contact_rect = Rect2(body_rect.position.x, body_rect.position.y - dig_contact, body_rect.size.x, dig_contact)
-	var first_cell := terrain.world_to_cell(contact_rect.position)
-	var last_cell := terrain.world_to_cell(contact_rect.end - Vector2(0.01, 0.01))
 	var damage_this_frame := dig_power() * delta
-	for cell_y in range(first_cell.y, last_cell.y + 1):
-		for cell_x in range(first_cell.x, last_cell.x + 1):
-			terrain.damage(Vector2i(cell_x, cell_y), damage_this_frame, true)
+	var target = dig_target(contact_rect)
+	if target != null:
+		terrain.damage(target, damage_this_frame, true)
 	var barrier := terrain.barrier_layer_in_rect(contact_rect)
 	if barrier >= 1:
 		terrain.damage_barrier(barrier, damage_this_frame, contact_rect.get_center().x)
+
+
+## The single tile to dig this frame, or null if nothing blocking touches the leading edge.
+## The drill (24 px) is narrower than a tile (32 px), so its edge can straddle two tiles. Digging both
+## at once made digging speed depend on grid alignment (issue #19). Instead it digs the tile under
+## the edge's centre first, then whichever blocking edge tile is nearest the centre, so it always
+## works on exactly one tile and still clears everything that stops it from advancing.
+func dig_target(contact_rect: Rect2) -> Variant:
+	var center := contact_rect.get_center()
+	var first_cell := terrain.world_to_cell(contact_rect.position)
+	var last_cell := terrain.world_to_cell(contact_rect.end - Vector2(0.01, 0.01))
+	var best = null
+	var best_distance := INF
+	for cell_y in range(first_cell.y, last_cell.y + 1):
+		for cell_x in range(first_cell.x, last_cell.x + 1):
+			var cell := Vector2i(cell_x, cell_y)
+			if not terrain.is_blocked(cell):
+				continue
+			var tile := Rect2(Vector2(cell) * Terrain.TILE, Vector2.ONE * Terrain.TILE)
+			# Distance from the edge centre to the tile (0 if the centre is on it).
+			var distance := (center.clamp(tile.position, tile.end) - center).length()
+			if distance < best_distance:
+				best = cell
+				best_distance = distance
+	return best
 
 
 ## Unit direction from the drill toward a world position; the facing direction if they coincide.

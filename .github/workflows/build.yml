@@ -81,6 +81,23 @@ jobs:
           title="Latest build (${GITHUB_SHA::7})"
           notes="Automatic build of \`main\` at ${GITHUB_SHA}."
           if gh release view latest > /dev/null 2>&1; then
+            # Notes cover PRs merged since the previous published build. The "latest" tag still
+            # points at that build here, so generate them before the tag moves. tag_name is a
+            # throwaway name (generate-notes creates nothing); categories come from .github/release.yml.
+            if generated=$(gh api -X POST "repos/${GH_REPO}/releases/generate-notes" \
+                -f tag_name="build-${GITHUB_SHA::7}" -f target_commitish="${GITHUB_SHA}" \
+                -f previous_tag_name=latest --jq .body); then
+              # Drop the develop -> main release PR itself; it only repeats what is listed.
+              for pr in $(gh api "repos/${GH_REPO}/commits/${GITHUB_SHA}/pulls" --jq '.[] | select(.base.ref == "main") | .number'); do
+                generated=$(printf '%s\n' "$generated" | grep -v "/pull/${pr}\$" || true)
+              done
+              # The throwaway tag never exists, so point the "Full Changelog" link at the two commits.
+              prev=$(gh api "repos/${GH_REPO}/git/ref/tags/latest" --jq .object.sha)
+              generated=${generated//"latest...build-${GITHUB_SHA::7}"/"${prev::7}...${GITHUB_SHA::7}"}
+              notes="${notes}"$'\n\n'"${generated}"
+            else
+              echo "::warning::Could not generate release notes; publishing without them."
+            fi
             gh release upload latest dist/* --clobber
             gh api -X PATCH "repos/${GH_REPO}/git/refs/tags/latest" -f sha="${GITHUB_SHA}" -F force=true --silent
             gh release edit latest --title "$title" --notes "$notes" --prerelease

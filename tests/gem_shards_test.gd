@@ -1,5 +1,6 @@
 extends SceneTree
-## Headless tests: a broken gem's shards burst out of its tile, circle the drill, then finish.
+## Headless tests: a broken gem's shards burst out of its tile, circle the drill, spiral into it,
+## and the gem counts only once they are absorbed.
 ## Run: godot --headless --path . --script tests/gem_shards_test.gd
 
 var _failed := false
@@ -42,7 +43,7 @@ func test_burst_then_orbit() -> void:
 	var gem_at := Vector2(16, 16)
 	var shards := _spawn(_def(), gem_at, drill)
 	var hits := [0]
-	shards.finished.connect(func(_d: GemDef) -> void: hits[0] += 1)
+	shards.absorbed.connect(func(_d: GemDef) -> void: hits[0] += 1)
 	_check("3 shards start at the gem", shards.shard_position(0).is_equal_approx(gem_at))
 	shards.advance(shards.burst_time)
 	var spread := true
@@ -54,12 +55,20 @@ func test_burst_then_orbit() -> void:
 	for i in 3:
 		circling = circling and is_equal_approx(shards.shard_position(i).distance_to(drill.global_position), shards.orbit_radius)
 	_check("after settling, shards circle the drill at orbit_radius", circling)
-	_check("not finished mid-orbit", hits[0] == 0 and not shards.is_queued_for_deletion())
-	shards.advance(shards.orbit_time)
-	_check("finished once after burst + orbit", hits[0] == 1)
-	_check("frees itself when finished", shards.is_queued_for_deletion())
+	_check("not absorbed mid-orbit", hits[0] == 0 and not shards.is_queued_for_deletion())
+	shards.advance(shards.orbit_time - shards.settle_time - 0.05 + shards.absorb_time * 0.5)
+	var inside := true
+	for i in 3:
+		inside = inside and shards.shard_position(i).distance_to(drill.global_position) < shards.orbit_radius - 1.0
+	_check("spiralling in: shards are inside the circle", inside)
+	_check("not absorbed while spiralling", hits[0] == 0)
+	shards.advance(shards.absorb_time * 0.5 - 0.001)
+	_check("shards reach the drill", shards.shard_position(0).distance_to(drill.global_position) < 0.5)
+	shards.advance(0.01)
+	_check("absorbed once after burst + orbit + absorb", hits[0] == 1)
+	_check("frees itself when absorbed", shards.is_queued_for_deletion())
 	shards.advance(1.0)
-	_check("finished does not fire twice", hits[0] == 1)
+	_check("absorbed does not fire twice", hits[0] == 1)
 	drill.free()
 
 
@@ -79,9 +88,9 @@ func test_orbit_follows_target() -> void:
 func test_no_shards_finishes_at_once() -> void:
 	var shards := _spawn(_def(0), Vector2.ZERO, null)
 	var hits := [0]
-	shards.finished.connect(func(_d: GemDef) -> void: hits[0] += 1)
+	shards.absorbed.connect(func(_d: GemDef) -> void: hits[0] += 1)
 	shards.advance(0.0)
-	_check("a gem without shard art finishes straight away", hits[0] == 1)
+	_check("a gem without shard art is absorbed straight away", hits[0] == 1)
 
 
 func test_terrain_emits_gem_broken() -> void:
@@ -103,17 +112,34 @@ func test_terrain_emits_gem_broken() -> void:
 	t.free()
 
 
+func _shard_effects(main: Node) -> Array[GemShards]:
+	var found: Array[GemShards] = []
+	for child in main.get_children():
+		if child is GemShards and not child.is_queued_for_deletion():
+			found.append(child)
+	return found
+
+
 func test_main_spawns_shards_per_gem() -> void:
 	var main: Node = (load("res://scenes/main.tscn") as PackedScene).instantiate()
 	root.add_child(main)
 	await process_frame
 	var def: GemDef = main.terrain.gem_defs[0]
+	def.value = 7
+	var value_before: int = main._gem_value
 	main.terrain.gem_broken.emit(def, Vector2(64, 64))
 	main.terrain.gem_broken.emit(def, Vector2(96, 64))
-	var count := 0
-	for child in main.get_children():
-		if child is GemShards:
-			count += 1
-	_check("main spawns a shard effect for each broken gem", count == 2)
+	var effects := _shard_effects(main)
+	_check("main spawns a shard effect for each broken gem", effects.size() == 2)
+	_check("a broken gem is not counted yet", main._gems.is_empty() and main._gem_value == value_before)
+	for e in effects:
+		e.advance(e.total_time() + 0.01)
+	_check("two overlapping gems each count once when absorbed", main._gems.get(def.display_name, 0) == 2)
+	_check("absorbed gems add their value", main._gem_value == value_before + 14)
+	main.terrain.gem_broken.emit(def, Vector2(64, 64))
+	main._ended = true # the run ends while this gem's shards are still circling
+	for e in _shard_effects(main):
+		e.advance(e.total_time() + 0.01)
+	_check("a gem still absorbing when the run ends does not count", main._gems.get(def.display_name, 0) == 2)
 	main.queue_free()
 	await process_frame

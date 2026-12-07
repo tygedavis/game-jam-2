@@ -62,7 +62,7 @@ func test_terrain_helpers() -> void:
 	var broken := []
 	var collected := []
 	t.barrier_broken.connect(func(l: int, p: int, _a: Vector2) -> void: broken.append([l, p]))
-	t.gem_collected.connect(func(g: GemDef) -> void: collected.append(g))
+	t.gem_broken.connect(func(g: GemDef, _at: Vector2) -> void: collected.append(g))
 	t.mark_barrier_broken(1)
 	t.mark_barrier_broken(1)
 	_check("mark_barrier_broken: barrier gone", not t.barrier_alive(1))

@@ -121,7 +121,7 @@ func _test_gems_and_items_not_collected() -> void:
 	var t := _terrain()
 	t.gem_chance = 1.0
 	t.gem_defs = [GemDef.new()] as Array[GemDef]
-	t.gem_collected.connect(func(_def: GemDef) -> void: _gems += 1)
+	t.gem_broken.connect(func(_def: GemDef, _at: Vector2) -> void: _gems += 1)
 	var d := _drill(t, Vector2(16, 208))
 	var w := _weapon()
 	w.update(d, 1.0, true, Vector2.RIGHT) # breaks the dirt, exposing gems

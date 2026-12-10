@@ -1,0 +1,24 @@
+[gd_resource type="Resource" script_class="WeaponDef" load_steps=6 format=3]
+
+[ext_resource type="Script" path="res://scripts/weapons/weapon_def.gd" id="1"]
+[ext_resource type="Script" path="res://scripts/weapons/sonic_cannon_behavior.gd" id="2"]
+[ext_resource type="Script" path="res://scripts/weapons/cooldown_limiter.gd" id="3"]
+
+[sub_resource type="Resource" id="Behavior"]
+script = ExtResource("2")
+radius_px = 80.0
+push_speed = 480.0
+
+[sub_resource type="Resource" id="Limiter"]
+script = ExtResource("3")
+interval = 3.0
+
+[resource]
+script = ExtResource("1")
+display_name = "Sonic Cannon"
+description = "A pulse of sound that pushes nearby enemies away from you. No damage."
+slot = 1
+damage = 0.0
+behavior = SubResource("Behavior")
+limiter = SubResource("Limiter")
+color = Color(0.75, 0.6, 1, 1)

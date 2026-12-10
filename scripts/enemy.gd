@@ -13,6 +13,14 @@ var _flash := 0.0
 ## Active slow (see apply_slow): the speed multiplier and the seconds it has left.
 var _slow_factor := 1.0
 var _slow_left := 0.0
+## Active knockback (see knock_back), in pixels per second. Decays each frame.
+var _knockback := Vector2.ZERO
+
+## How fast a knockback dies away (per second, exponential). 8 means an impulse of v px/s carries
+## the enemy about v / 8 px in total.
+const KNOCKBACK_DAMPING := 8.0
+## Knockback slower than this (px/s) is dropped.
+const KNOCKBACK_STOP := 5.0
 
 ## The enemy art (an AutoSprite child). Its texture comes from the EnemyDef's sprite.
 @onready var _sprite: AutoSprite = $Sprite
@@ -62,6 +70,18 @@ func apply_slow(factor: float, seconds: float) -> void:
 	_slow_left = maxf(_slow_left, seconds)
 
 
+## Pushes this enemy with `impulse` (pixels per second), dying away over a short time. Any weapon can
+## use it. A pushed enemy slides only through open ground: dirt, barriers, the player and other
+## enemies stop it, and it never digs while being pushed.
+func knock_back(impulse: Vector2) -> void:
+	_knockback += impulse
+
+
+## True while a knockback is still moving this enemy.
+func is_knocked_back() -> bool:
+	return _knockback != Vector2.ZERO
+
+
 ## The current speed multiplier: 1.0 unless a slow is active.
 func speed_multiplier() -> float:
 	return _slow_factor if _slow_left > 0.0 else 1.0
@@ -76,8 +96,11 @@ func _physics_process(delta: float) -> void:
 	var dir := (target.position - position).normalized()
 	var move_speed := def.speed * speed_multiplier()
 	_slow_left = maxf(_slow_left - delta, 0.0)
-	_move_axis(Vector2(dir.x, 0.0) * move_speed * delta, delta)
-	_move_axis(Vector2(0.0, dir.y) * move_speed * delta, delta)
+	if is_knocked_back():
+		_apply_knockback(delta) # being pushed: no walking or digging until it dies away
+	else:
+		_move_axis(Vector2(dir.x, 0.0) * move_speed * delta, delta)
+		_move_axis(Vector2(0.0, dir.y) * move_speed * delta, delta)
 	_separate(delta)
 	if rect().grow(1.0).intersects(target.rect()): # touching counts
 		target.take_damage(def.contact_damage)
@@ -107,6 +130,27 @@ func _move_axis(offset: Vector2, delta: float) -> void:
 				terrain.damage(cell, def.dig_dps * delta)
 	if not blocked:
 		position += offset
+
+
+func _apply_knockback(delta: float) -> void:
+	if _knockback == Vector2.ZERO:
+		return
+	var offset := _knockback * delta
+	for axis_offset: Vector2 in [Vector2(offset.x, 0.0), Vector2(0.0, offset.y)]:
+		if axis_offset == Vector2.ZERO:
+			continue
+		var next := Rect2(rect().position + axis_offset, rect().size)
+		if _blocked_by_ground(next) or next.intersects(target.rect()) or _would_bump_enemy(next):
+			# Hit something solid: that direction of the push is spent.
+			if axis_offset.x != 0.0:
+				_knockback.x = 0.0
+			else:
+				_knockback.y = 0.0
+			continue
+		position += axis_offset
+	_knockback *= exp(-KNOCKBACK_DAMPING * delta)
+	if _knockback.length() < KNOCKBACK_STOP:
+		_knockback = Vector2.ZERO
 
 
 ## Other live enemies. Dying ones are skipped so a kill frees the space right away.

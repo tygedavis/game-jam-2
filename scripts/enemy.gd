@@ -10,6 +10,9 @@ var terrain: Terrain
 var target: Drill
 var hp := 0.0
 var _flash := 0.0
+## Active slow (see apply_slow): the speed multiplier and the seconds it has left.
+var _slow_factor := 1.0
+var _slow_left := 0.0
 
 ## The enemy art (an AutoSprite child). Its texture comes from the EnemyDef's sprite.
 @onready var _sprite: AutoSprite = $Sprite
@@ -51,6 +54,19 @@ func take_damage(amount: float) -> void:
 		queue_free()
 
 
+## Slows this enemy to `factor` of its speed (0.5 = half speed) for `seconds`. Any weapon can use
+## it. While a slow is active, a stronger factor replaces a weaker one and the longer time is kept.
+func apply_slow(factor: float, seconds: float) -> void:
+	factor = clampf(factor, 0.0, 1.0)
+	_slow_factor = factor if _slow_left <= 0.0 else minf(_slow_factor, factor)
+	_slow_left = maxf(_slow_left, seconds)
+
+
+## The current speed multiplier: 1.0 unless a slow is active.
+func speed_multiplier() -> float:
+	return _slow_factor if _slow_left > 0.0 else 1.0
+
+
 ## True once the enemy has been killed. It stays in the tree (and the "enemies" group) until the end of the frame.
 func is_dying() -> bool:
 	return hp <= 0.0 or is_queued_for_deletion()
@@ -58,8 +74,10 @@ func is_dying() -> bool:
 
 func _physics_process(delta: float) -> void:
 	var dir := (target.position - position).normalized()
-	_move_axis(Vector2(dir.x, 0.0) * def.speed * delta, delta)
-	_move_axis(Vector2(0.0, dir.y) * def.speed * delta, delta)
+	var move_speed := def.speed * speed_multiplier()
+	_slow_left = maxf(_slow_left - delta, 0.0)
+	_move_axis(Vector2(dir.x, 0.0) * move_speed * delta, delta)
+	_move_axis(Vector2(0.0, dir.y) * move_speed * delta, delta)
 	_separate(delta)
 	if rect().grow(1.0).intersects(target.rect()): # touching counts
 		target.take_damage(def.contact_damage)

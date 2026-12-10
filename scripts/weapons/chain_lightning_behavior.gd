@@ -1,9 +1,10 @@
 class_name ChainLightningBehavior
 extends WeaponBehavior
 ## Arc lightning (#57): an aimed bolt that passes through dirt and barriers. The first enemy on its
-## path takes damage and is slowed; the bolt then chains to the nearest enemy within
-## `chain_range_px`, one target at a time, never hitting the same enemy twice in one shot.
-## It ignores dirt, gems, upgrade items and barriers entirely.
+## path (A) takes damage and is slowed. If another enemy (B) is within `chain_range_px` of A, an
+## animated arc jumps A to B; then from B to a C within range of B, and so on, up to `max_chains`
+## jumps (A to D for the base weapon). Each jump picks at random among the enemies in range and
+## never returns to one already hit. It ignores dirt, gems, upgrade items and barriers entirely.
 
 ## How far the bolt travels from the drill, in pixels.
 @export var range_px := 160.0
@@ -13,6 +14,8 @@ extends WeaponBehavior
 @export var chain_range_px := 20.0
 ## Most jumps after the first hit (so up to 1 + max_chains enemies are hit).
 @export var max_chains := 3
+## Seconds between one hit and the next jump, so the chain is seen travelling enemy to enemy.
+@export var hop_seconds := 0.08
 ## Damage to each enemy hit.
 @export var enemy_damage := 15.0
 ## Speed multiplier applied to each enemy hit (0.5 = half speed).
@@ -20,27 +23,33 @@ extends WeaponBehavior
 ## How long the slow lasts, in seconds.
 @export var slow_seconds := 2.0
 
+var _rng: RandomNumberGenerator
+
 
 func fire(drill: Drill, _weapon: Weapon, aim: Vector2, _delta: float) -> void:
 	var origin := drill.position
 	var direction := aim.normalized() if not aim.is_zero_approx() else Vector2(drill.facing)
-	var hits := targets(origin, direction, drill.get_tree().get_nodes_in_group("enemies"))
-	var points := PackedVector2Array([origin])
-	if hits.is_empty():
-		points.append(origin + direction * range_px)
-	for enemy in hits:
-		points.append((enemy.rect() as Rect2).get_center())
-		enemy.take_damage(enemy_damage)
-		if enemy.has_method("apply_slow"):
-			enemy.apply_slow(slow_factor, slow_seconds)
+	if _rng == null:
+		_rng = RandomNumberGenerator.new()
+		_rng.randomize()
+	var hits := targets(origin, direction, drill.get_tree().get_nodes_in_group("enemies"), _rng)
 	var bolt := LightningBolt.new()
-	bolt.points = points
+	bolt.setup(origin, origin + direction * range_px, hits, self)
 	drill.get_parent().add_child(bolt)
+	bolt.advance(0.0) # the first hit lands right away; the chain jumps follow over time
 
 
-## The enemies one shot hits, in order: the first one on the bolt's path, then each chain jump.
+## Hits one enemy: damage and the slow. Called by the LightningBolt as each jump arrives.
+func strike(enemy: Node) -> void:
+	enemy.take_damage(enemy_damage)
+	if enemy.has_method("apply_slow"):
+		enemy.apply_slow(slow_factor, slow_seconds)
+
+
+## The enemies one shot hits, in order: the first one on the bolt's path, then each chain jump,
+## picked at random (with `rng`) among the unhit enemies within chain range of the last one.
 ## Terrain is ignored on purpose (the bolt passes through walls).
-func targets(origin: Vector2, direction: Vector2, candidates: Array) -> Array[Node]:
+func targets(origin: Vector2, direction: Vector2, candidates: Array, rng: RandomNumberGenerator) -> Array[Node]:
 	var live: Array[Node] = []
 	for node in candidates:
 		if not (node.has_method("is_dying") and node.is_dying()):
@@ -59,18 +68,13 @@ func targets(origin: Vector2, direction: Vector2, candidates: Array) -> Array[No
 	hits.append(first)
 	while hits.size() <= max_chains:
 		var from: Rect2 = hits[-1].rect()
-		var next: Node = null
-		var best := INF
+		var in_range: Array[Node] = []
 		for node in live:
-			if hits.has(node):
-				continue
-			var gap := rect_gap(from, node.rect())
-			if gap <= chain_range_px and gap < best:
-				next = node
-				best = gap
-		if next == null:
+			if not hits.has(node) and rect_gap(from, node.rect()) <= chain_range_px:
+				in_range.append(node)
+		if in_range.is_empty():
 			break
-		hits.append(next)
+		hits.append(in_range[rng.randi_range(0, in_range.size() - 1)])
 	return hits
 
 

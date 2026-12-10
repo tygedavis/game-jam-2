@@ -97,5 +97,7 @@ func _test_extensible() -> void:
 	var drill := Drill.new()
 	for i in 5:
 		w.update(drill, 0.016, true, Vector2.RIGHT)
-	check("custom behavior and limiter fire through Weapon", behavior.fired == 2)
+	# The weapon fires its own copy of the behavior (#59: upgrades must not touch the shared def).
+	check("custom behavior and limiter fire through Weapon", (w.behavior as CountBehavior).fired == 2)
+	check("the def's behavior is not the one that fired", behavior.fired == 0)
 	drill.free()

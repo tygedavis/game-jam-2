@@ -19,6 +19,7 @@ func _initialize() -> void:
 	_test_entering_and_pool()
 	_test_caps_and_maxed()
 	_test_rejects()
+	_test_switching_paths()
 	_test_no_leaks()
 	_test_limiter_changes_keep_state()
 	_test_no_paths()
@@ -53,10 +54,11 @@ func _test_entering_and_pool() -> void:
 	var only_a := true
 	for i in 20:
 		for pick in w.next_offer(rng, 2):
-			only_a = only_a and pool_a.has(pick)
-	check("offers come only from the chosen path's pool", only_a)
+			only_a = only_a and (pool_a.has(pick) or pick == def.upgrade_paths[1])
+	check("offers come only from the current path's pool, plus the other path", only_a)
 	var two := w.next_offer(rng, 2)
-	check("a multi-pick offer has different upgrades", two.size() == 2 and two[0] != two[1])
+	check("a multi-pick offer has different upgrades, then the switch", two.size() == 3 and two[0] != two[1] \
+		and two[0] is WeaponUpgrade and two[2] == def.upgrade_paths[1])
 	var r1 := RandomNumberGenerator.new()
 	r1.seed = 42
 	var r2 := RandomNumberGenerator.new()
@@ -94,7 +96,15 @@ func _test_caps_and_maxed() -> void:
 	check("a capped upgrade is never offered", not capped_offered)
 	w.apply(burn)
 	check("a once-only upgrade can't be taken twice", not w.apply(burn))
-	check("maxed when the whole pool is capped", w.is_maxed() and w.next_offer(rng, 1).is_empty())
+	check("with the pool capped, only the switch is offered", not w.is_maxed() and w.next_offer(rng, 1) == [def.upgrade_paths[1]])
+	var single := UpgradeFixtures.def()
+	single.upgrade_paths = [single.upgrade_paths[0]] as Array[UpgradePath]
+	var one := Weapon.create(single)
+	one.apply(single.upgrade_paths[0])
+	for i in 3:
+		one.apply(single.upgrade_paths[0].pool[0])
+	one.apply(single.upgrade_paths[0].pool[1])
+	check("a one-path weapon is maxed once its pool is capped", one.is_maxed() and one.next_offer(rng, 1).is_empty())
 
 
 func _test_rejects() -> void:
@@ -103,9 +113,34 @@ func _test_rejects() -> void:
 	var range_up: WeaponUpgrade = def.upgrade_paths[0].pool[0]
 	check("a pool upgrade before choosing a path is refused", not w.apply(range_up))
 	w.apply(def.upgrade_paths[0])
-	check("a second path choice is refused", not w.apply(def.upgrade_paths[1]) and w.path == def.upgrade_paths[0])
+	check("re-choosing the current path is refused", not w.apply(def.upgrade_paths[0]))
 	check("the other path's upgrade is refused", not w.apply(def.upgrade_paths[1].pool[0]))
 	check("a path from another weapon is refused", not Weapon.create(UpgradeFixtures.def()).apply(def.upgrade_paths[0]))
+
+
+## Paths act like separate weapon types (Tyge, 2026-12-10): switching starts the new path at
+## level 1 and drops the old path's upgrades; switching back starts over too.
+func _test_switching_paths() -> void:
+	var def := UpgradeFixtures.def()
+	var a := def.upgrade_paths[0]
+	var b := def.upgrade_paths[1]
+	var w := Weapon.create(def)
+	w.apply(a)
+	for i in 3:
+		w.apply(a.pool[0])
+	check("control: path A at range +30%", is_equal_approx(_behavior(w).range_px, 130.0))
+	check("an offer after choosing includes switching to the other path", w.next_offer(RandomNumberGenerator.new(), 1).has(b))
+	check("switching paths applies", w.apply(b) and w.path == b)
+	check("the new path starts at level 1 (only its entering upgrade)", w.taken.size() == 1 and w.taken[0] == b.entering)
+	check("the old path's changes are undone", is_equal_approx(_behavior(w).range_px, 100.0))
+	check("the new path's entering upgrade applies", _behavior(w).burns_dirt and is_equal_approx(_behavior(w).enemy_damage_per_second, 30.0))
+	check("the old path's upgrades are no longer offered", not w.available_upgrades().has(a.pool[0]))
+	w.apply(b.pool[0])
+	check("switching back applies", w.apply(a))
+	check("switching back starts over at level 1", w.stacks_of(a.pool[0]) == 0 and is_equal_approx(_behavior(w).range_px, 100.0) \
+		and is_equal_approx(_behavior(w).enemy_damage_per_second, 42.0) and not _behavior(w).burns_dirt \
+		and is_equal_approx(_behavior(w).cone_half_angle_degrees, 20.0))
+	check("the old path's pool is fully available again", w.available_upgrades().size() == a.pool.size())
 
 
 func _test_no_leaks() -> void:

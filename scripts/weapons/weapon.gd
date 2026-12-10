@@ -2,15 +2,18 @@ class_name Weapon
 extends RefCounted
 ## A weapon in use: a WeaponDef plus its own copies of the behavior and limiter, so cooldowns, fuel
 ## and upgrades are never shared between drills or runs. It also holds this run's upgrade state
-## (#59): the chosen path and how many stacks of each upgrade were taken. Equipping a new weapon
+## (#59): the current path and how many stacks of each upgrade were taken. Equipping a new weapon
 ## makes a new Weapon, so replacing a secondary resets its upgrades.
 
 var def: WeaponDef
 var behavior: WeaponBehavior
 var limiter: WeaponLimiter
-## The upgrade path chosen this run, or null before the first upgrade.
+## The current upgrade path, or null before the first upgrade. Paths act like separate weapon
+## types that look like one weapon: switching to another path drops the old path's upgrades and
+## the new one starts at level 1 (its entering upgrade). Switching back starts over too.
 var path: UpgradePath
-## Upgrades taken this run (the entering one included), in order, with repeats for stacks.
+## Upgrades taken on the current path (the entering one included), in order, with repeats for
+## stacks.
 var taken: Array[WeaponUpgrade] = []
 
 
@@ -56,14 +59,26 @@ func available_upgrades() -> Array[WeaponUpgrade]:
 	return out
 
 
-## True when there is nothing left to offer (no paths, or the chosen path's pool is all capped).
+## The weapon's other paths, which an offer can switch to (every path before one is chosen).
+func other_paths() -> Array[UpgradePath]:
+	var out: Array[UpgradePath] = []
+	for p in def.upgrade_paths:
+		if p != null and p != path:
+			out.append(p)
+	return out
+
+
+## True when there is nothing left to offer: no paths, or the current path's pool is all capped
+## and there is no other path to switch to.
 func is_maxed() -> bool:
-	return not has_upgrades() or (path != null and available_upgrades().is_empty())
+	if not has_upgrades():
+		return true
+	return path != null and available_upgrades().is_empty() and other_paths().is_empty()
 
 
-## The next upgrade offer. Before a path is chosen it is always the path choice (every path, in
-## order). After that it is up to `count` different upgrades drawn at random from the chosen
-## path's pool, skipping capped ones. Empty when maxed.
+## The next upgrade offer. Before a path is chosen it is the path choice (every path, in order).
+## After that it is up to `count` different upgrades drawn at random from the current path's pool
+## (skipping capped ones), followed by every other path to switch to. Empty when maxed.
 func next_offer(rng: RandomNumberGenerator, count := 1) -> Array[Resource]:
 	var offer: Array[Resource] = []
 	if not has_upgrades():
@@ -74,17 +89,20 @@ func next_offer(rng: RandomNumberGenerator, count := 1) -> Array[Resource]:
 	var left := available_upgrades()
 	while offer.size() < count and not left.is_empty():
 		offer.append(left.pop_at(rng.randi_range(0, left.size() - 1)))
+	offer.append_array(other_paths())
 	return offer
 
 
-## Applies one pick from an offer: an UpgradePath (only before a path is chosen; also applies its
-## entering upgrade) or a WeaponUpgrade from the chosen path's pool that is under its cap.
-## Returns false, changing nothing, for anything else.
+## Applies one pick from an offer: an UpgradePath of this weapon other than the current one
+## (choosing or switching: drops the current path's upgrades and applies the new path's entering
+## upgrade, so it starts at level 1), or a WeaponUpgrade from the current path's pool that is
+## under its cap. Returns false, changing nothing, for anything else.
 func apply(pick: Resource) -> bool:
 	if pick is UpgradePath:
-		if path != null or not def.upgrade_paths.has(pick):
+		if pick == path or not def.upgrade_paths.has(pick):
 			return false
 		path = pick
+		taken.clear()
 		if path.entering != null:
 			taken.append(path.entering)
 		_recompute()
@@ -96,12 +114,19 @@ func apply(pick: Resource) -> bool:
 	return false
 
 
-## Sets every property any taken upgrade touches from the def's base value plus all taken changes.
-## Limiter state (fuel, cooldown timers) is kept because only the touched properties change.
+## Sets every property any of this weapon's upgrades can touch (on any path) from the def's base
+## value plus the taken changes, so switching paths also undoes the old path's changes. Limiter
+## state (fuel, cooldown timers) is kept because only those properties change.
 func _recompute() -> void:
 	var percent := {}
 	var added := {}
 	var replaced := {}
+	var keys := {}
+	for p in def.upgrade_paths:
+		for upgrade in [p.entering] + p.pool:
+			if upgrade != null:
+				for change in upgrade.changes:
+					keys["%d:%s" % [change.target, change.property]] = true
 	for upgrade in taken:
 		for change in upgrade.changes:
 			var key := "%d:%s" % [change.target, change.property]
@@ -112,9 +137,6 @@ func _recompute() -> void:
 					added[key] = added.get(key, 0.0) + change.value
 				_:
 					replaced[key] = change.value
-	var keys := {}
-	for d in [percent, added, replaced]:
-		keys.merge(d)
 	for key: String in keys:
 		var on_behavior := key.get_slice(":", 0).to_int() == WeaponStatChange.TARGET_BEHAVIOR
 		var property := key.get_slice(":", 1)

@@ -18,6 +18,12 @@ extends WeaponBehavior
 @export var dirt_damage_per_second := 60.0
 ## Damage per second to enemies in the cone.
 @export var enemy_damage_per_second := 30.0
+## Whether enemies the flame touches keep burning (the Path of the Dragon's Ignite upgrade, #112).
+@export var ignites := false
+## Burn damage per second, while `ignites` is on.
+@export var ignite_damage_per_second := 10.0
+## How long a burn lasts after the flame last touched the enemy, in seconds.
+@export var ignite_seconds := 3.0
 
 ## Cells closer than this to the drill are always in the flame, whatever the aim.
 const NEAR := 16.0
@@ -34,6 +40,8 @@ func fire(drill: Drill, _weapon: Weapon, aim: Vector2, delta: float) -> void:
 		var box: Rect2 = node.rect()
 		if _in_flame(origin, box.get_center(), direction, half_angle):
 			node.take_damage(enemy_damage_per_second * delta)
+			if ignites and node.has_method("apply_burn"):
+				node.apply_burn(ignite_damage_per_second, ignite_seconds)
 
 
 func _burn_dirt(terrain: Terrain, origin: Vector2, direction: Vector2, half_angle: float, delta: float) -> void:
@@ -48,7 +56,8 @@ func _burn_dirt(terrain: Terrain, origin: Vector2, direction: Vector2, half_angl
 			var center := (Vector2(cell) + Vector2(0.5, 0.5)) * Terrain.TILE
 			if not _in_flame(origin, center, direction, half_angle):
 				continue
-			if terrain.barrier_layer_in_rect(Rect2(origin, Vector2.ZERO).expand(center)) >= 1:
+			# Grown a little so a line straight up or down (zero width) still meets the barrier.
+			if terrain.barrier_layer_in_rect(Rect2(origin, Vector2.ZERO).expand(center).grow(0.5)) >= 1:
 				continue # an unbroken barrier is in the way
 			terrain.damage(cell, dirt_damage_per_second * delta, false)
 

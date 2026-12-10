@@ -15,6 +15,9 @@ var _flash := 0.0
 ## Active slow (see apply_slow): the speed multiplier and the seconds it has left.
 var _slow_factor := 1.0
 var _slow_left := 0.0
+## Active burn (see apply_burn): damage per second and the seconds it has left.
+var _burn_dps := 0.0
+var _burn_left := 0.0
 ## Active knockback (see knock_back), in pixels per second. Decays each frame.
 var _knockback := Vector2.ZERO
 
@@ -72,6 +75,19 @@ func apply_slow(factor: float, seconds: float) -> void:
 	_slow_left = maxf(_slow_left, seconds)
 
 
+## Sets this enemy on fire: it takes `dps` damage per second for `seconds`. Any weapon can use it
+## (the flamethrower's Ignite upgrade, #112). Burning again refreshes it, keeping the stronger
+## damage and the longer time.
+func apply_burn(dps: float, seconds: float) -> void:
+	_burn_dps = dps if _burn_left <= 0.0 else maxf(_burn_dps, dps)
+	_burn_left = maxf(_burn_left, seconds)
+
+
+## True while a burn is still damaging this enemy.
+func is_burning() -> bool:
+	return _burn_left > 0.0
+
+
 ## Pushes this enemy with `impulse` (pixels per second), dying away over a short time. Any weapon can
 ## use it. A pushed enemy slides only through open ground: dirt, barriers, the player and other
 ## enemies stop it, and it never digs while being pushed.
@@ -127,6 +143,16 @@ func _physics_process(delta: float) -> void:
 	_sprite.flip_h = (chase.position.x < position.x) != def.sprite_faces_left # face what it chases
 	_sprite.modulate = Color(1, 0.3, 0.3) if _flash > 0.0 else Color.WHITE # hit flash (red tint)
 	queue_redraw()
+	_tick_burn(delta)
+
+
+## Last in the frame, since the burn can kill (and free) this enemy.
+func _tick_burn(delta: float) -> void:
+	if _burn_left <= 0.0:
+		return
+	var step := minf(delta, _burn_left)
+	_burn_left -= step
+	take_damage(_burn_dps * step)
 
 
 func _move_axis(offset: Vector2, delta: float) -> void:

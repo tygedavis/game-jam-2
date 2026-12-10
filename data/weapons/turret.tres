@@ -1,0 +1,25 @@
+[gd_resource type="Resource" script_class="WeaponDef" load_steps=6 format=3]
+
+[ext_resource type="Script" path="res://scripts/weapons/weapon_def.gd" id="1"]
+[ext_resource type="Script" path="res://scripts/weapons/turret_behavior.gd" id="2"]
+[ext_resource type="Script" path="res://scripts/weapons/cooldown_limiter.gd" id="3"]
+
+[sub_resource type="Resource" id="Behavior"]
+script = ExtResource("2")
+drop_offset = 28.0
+lifetime = 10.0
+seconds_per_damage = 0.1
+range_px = 240.0
+
+[sub_resource type="Resource" id="Limiter"]
+script = ExtResource("3")
+interval = 12.0
+
+[resource]
+script = ExtResource("1")
+display_name = "Turret"
+description = "Drops a turret behind you that shoots the nearest enemy and draws enemies away from you. Lasts 10 s, less when hit."
+slot = 1
+behavior = SubResource("Behavior")
+limiter = SubResource("Limiter")
+color = Color(0.6, 0.65, 0.7, 1)

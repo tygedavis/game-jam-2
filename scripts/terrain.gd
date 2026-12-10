@@ -38,8 +38,9 @@ const PREVIEW_ROWS := 3
 @export var upgrade_chance := 0.0003
 ## Ids of items the player has maxed this run; they stop spawning (other tiles are unaffected).
 var capped_upgrade_ids := {}
-## Fraction of dirt tiles that hide a secondary weapon chest (#60). A tile with a gem or an upgrade
-## item never also holds a chest.
+## Fraction of dirt tiles that hide a secondary weapon chest (#60). Chests are hidden while buried and
+## appear once the dirt covering them is mined. A tile with a gem or an upgrade item never also
+## holds a chest.
 @export var chest_chance := 0.0006
 ## Shallowest layer chests can appear in (0 = from the top).
 @export var chest_min_layer := 0
@@ -446,8 +447,8 @@ func _draw() -> void:
 				if upgrade:
 					var spot := Vector2(x + 0.5, y + 0.5) * TILE + (Vector2(6, 6) if gem_at(cell) else Vector2.ZERO)
 					draw_rect(Rect2(spot - Vector2(5, 5), Vector2(10, 10)), upgrade.color)
-			if chest_at(cell) and not _chests_opened.has(cell):
-				_draw_chest(Vector2(x + 0.5, y + 0.5) * TILE, hp <= 0.0)
+			if chest_exposed(cell): # buried chests stay hidden until their dirt is mined
+				_draw_chest(Vector2(x + 0.5, y + 0.5) * TILE)
 			var gem := gem_at(cell)
 			if gem == null or _gems_done.has(cell):
 				continue
@@ -457,13 +458,12 @@ func _draw() -> void:
 	_draw_barriers()
 
 
-## Placeholder chest: a wooden box with a gold band. Dimmed while still buried in dirt.
-func _draw_chest(center: Vector2, exposed: bool) -> void:
-	var shade := 1.0 if exposed else 0.55
+## Placeholder chest: a wooden box with a gold band. Only drawn once its dirt is gone.
+func _draw_chest(center: Vector2) -> void:
 	var body := Rect2(center - Vector2(10, 7), Vector2(20, 14))
-	draw_rect(body, Color(0.55, 0.33, 0.15) * Color(shade, shade, shade))
-	draw_rect(Rect2(body.position + Vector2(0, 4), Vector2(20, 2)), Color(0.95, 0.78, 0.25) * Color(shade, shade, shade))
-	draw_rect(Rect2(center - Vector2(2, 1), Vector2(4, 4)), Color(0.95, 0.78, 0.25) * Color(shade, shade, shade))
+	draw_rect(body, Color(0.55, 0.33, 0.15))
+	draw_rect(Rect2(body.position + Vector2(0, 4), Vector2(20, 2)), Color(0.95, 0.78, 0.25))
+	draw_rect(Rect2(center - Vector2(2, 1), Vector2(4, 4)), Color(0.95, 0.78, 0.25))
 	draw_rect(body, Color(0.25, 0.14, 0.05), false, 1.0)
 
 

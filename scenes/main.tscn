@@ -16,7 +16,7 @@
 [ext_resource type="Resource" uid="uid://dwb74jqv3io7k" path="res://data/gems/emerald.tres" id="19"]
 [ext_resource type="Resource" uid="uid://c8xl7surtiwtm" path="res://data/gems/topaz.tres" id="20"]
 [ext_resource type="Resource" path="res://data/item_catalog.tres" id="catalog"]
-[ext_resource type="Texture2D" uid="uid://wc6t8bq4albj" path="res://assets/sprites/drill.png" id="drill_tex"]
+[ext_resource type="Texture2D" uid="uid://y6k6qv47nvf4" path="res://assets/sprites/drill-motion-sheet.png" id="drill_tex"]
 [ext_resource type="Script" uid="uid://cyvk3cyddj46u" path="res://scripts/auto_sprite.gd" id="sprite_script"]
 
 [node name="Main" type="Node2D" unique_id=1246000161]
@@ -35,6 +35,7 @@ script = ExtResource("3")
 
 [node name="Sprite" type="Sprite2D" parent="Drill" unique_id=2065817877]
 texture = ExtResource("drill_tex")
+hframes = 8
 script = ExtResource("sprite_script")
 
 [node name="Camera2D" type="Camera2D" parent="." unique_id=1165261721]

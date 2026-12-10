@@ -8,6 +8,8 @@ signal killed(def: EnemyDef, at: Vector2)
 var def: EnemyDef
 var terrain: Terrain
 var target: Drill
+## Something this enemy chases instead of the player, such as a turret that shot it (see distract).
+var decoy: Node2D
 var hp := 0.0
 var _flash := 0.0
 ## Active slow (see apply_slow): the speed multiplier and the seconds it has left.
@@ -87,13 +89,28 @@ func speed_multiplier() -> float:
 	return _slow_factor if _slow_left > 0.0 else 1.0
 
 
+## Makes this enemy chase `by` instead of the player until `by` is freed or reports is_expired().
+## `by` needs rect() and take_damage() (touching it deals contact damage to it, not the player).
+func distract(by: Node2D) -> void:
+	decoy = by
+
+
+## What this enemy is heading for right now: a live decoy, or else the player.
+func chase_target() -> Node2D:
+	if decoy != null and (not is_instance_valid(decoy) or decoy.is_queued_for_deletion() \
+			or (decoy.has_method("is_expired") and decoy.is_expired())):
+		decoy = null
+	return decoy if decoy != null else target
+
+
 ## True once the enemy has been killed. It stays in the tree (and the "enemies" group) until the end of the frame.
 func is_dying() -> bool:
 	return hp <= 0.0 or is_queued_for_deletion()
 
 
 func _physics_process(delta: float) -> void:
-	var dir := (target.position - position).normalized()
+	var chase := chase_target()
+	var dir := (chase.position - position).normalized()
 	var move_speed := def.speed * speed_multiplier()
 	_slow_left = maxf(_slow_left - delta, 0.0)
 	if is_knocked_back():
@@ -104,8 +121,10 @@ func _physics_process(delta: float) -> void:
 	_separate(delta)
 	if rect().grow(1.0).intersects(target.rect()): # touching counts
 		target.take_damage(def.contact_damage)
+	if chase != target and rect().grow(1.0).intersects(chase.rect()):
+		chase.take_damage(def.contact_damage)
 	_flash = maxf(_flash - delta, 0.0)
-	_sprite.flip_h = (target.position.x < position.x) != def.sprite_faces_left # face the player
+	_sprite.flip_h = (chase.position.x < position.x) != def.sprite_faces_left # face what it chases
 	_sprite.modulate = Color(1, 0.3, 0.3) if _flash > 0.0 else Color.WHITE # hit flash (red tint)
 	queue_redraw()
 
@@ -114,8 +133,8 @@ func _move_axis(offset: Vector2, delta: float) -> void:
 	if offset == Vector2.ZERO:
 		return
 	var next := Rect2(rect().position + offset, rect().size)
-	if next.intersects(target.rect()):
-		return # solid: stop against the player instead of overlapping
+	if next.intersects(target.rect()) or (decoy != null and next.intersects(decoy.rect())):
+		return # solid: stop against the player (or the decoy) instead of overlapping
 	if _would_bump_enemy(next):
 		return # solid: queue up behind other enemies instead of stacking on them
 	var a := terrain.world_to_cell(next.position)

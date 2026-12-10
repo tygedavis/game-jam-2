@@ -17,6 +17,8 @@ const SLOT_SECONDARY := 1
 @export var scales_with_drill_stats := false
 @export var behavior: WeaponBehavior
 @export var limiter: WeaponLimiter
+## A secondary's upgrade paths (#59), usually two. Empty means it has no upgrades yet.
+@export var upgrade_paths: Array[UpgradePath] = []
 ## Placeholder visuals, also the HUD meter color.
 @export var color := Color(1.0, 0.9, 0.4)
 

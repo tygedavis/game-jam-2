@@ -125,7 +125,7 @@ func test_run_only_controls_without_a_run() -> void:
 	_panel.set_open(true)
 	_check("no run: skip, give and kill are disabled", _panel.controls["skip_down"].disabled
 		and _panel.controls["skip_up"].disabled and _panel.controls["give"].disabled
-		and _panel.controls["kill"].disabled)
+		and _panel.controls["kill"].disabled and _panel.controls["upgrade"].disabled)
 	_panel.set_open(false)
 
 
@@ -135,7 +135,7 @@ func test_run_controls_with_a_run() -> void:
 	await process_frame
 	_panel.set_open(true)
 	_check("run: controls enabled", not _panel.controls["skip_down"].disabled
-		and not _panel.controls["give"].disabled)
+		and not _panel.controls["give"].disabled and not _panel.controls["upgrade"].disabled)
 	_panel.controls["skip_down"].pressed.emit()
 	_check("run: Skip layer down breaks barrier 1", not main.terrain.barrier_alive(1))
 	var def: UpgradeItemDef = main.catalog.items[0]
@@ -148,6 +148,15 @@ func test_run_controls_with_a_run() -> void:
 	_panel.controls["weapon_list"].select(weapons.find(load("res://data/weapons/flamethrower.tres")))
 	_panel.controls["equip"].pressed.emit()
 	_check("run: Equip puts the selected weapon on the drill", main.drill.secondary != null and main.drill.secondary.def.id() == "flamethrower")
+	var fixture_def: WeaponDef = preload("res://tests/fixtures/upgrade_fixtures.gd").def()
+	DevActions.equip_weapon(main, fixture_def)
+	_panel._fill_upgrades()
+	var upgrades: OptionButton = _panel.controls["upgrade_list"]
+	_check("run: upgrade list shows the secondary's paths", upgrades.item_count == 2 and upgrades.get_item_text(0).begins_with("Path"))
+	upgrades.select(1)
+	_panel.controls["upgrade"].pressed.emit()
+	_check("run: Upgrade secondary applies the selected path", main.drill.secondary.path == fixture_def.upgrade_paths[1])
+	_check("run: upgrade list then shows the path's pool", upgrades.item_count == fixture_def.upgrade_paths[1].pool.size())
 	_panel.set_open(false)
 	main.queue_free()
 	await process_frame

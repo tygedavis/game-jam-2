@@ -280,7 +280,7 @@ func aim_from(world_target: Vector2) -> Vector2:
 
 
 func _update_visuals() -> void:
-	# Art points down; rotate it to the facing direction. Blink while invulnerable.
-	_sprite.rotation = Vector2.DOWN.angle_to(Vector2(facing))
+	# Art points right; rotate it to the facing direction. Blink while invulnerable.
+	_sprite.rotation = Vector2.RIGHT.angle_to(Vector2(facing))
 	var blink := _invuln > 0.0 and int(_invuln * 20.0) % 2 == 0
 	_sprite.modulate.a = 0.5 if blink else 1.0

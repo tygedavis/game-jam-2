@@ -179,7 +179,14 @@ func _test_volcano() -> void:
 	for i in 3:
 		w.apply(cone)
 	check("cone widens 5% per stack (3 stacks)", is_equal_approx(_flame(w).cone_half_angle_degrees, 25.0 * 1.15))
-	check("Volcano maxed after 3 cone stacks", w.is_maxed())
+	check("with Volcano's pool capped, only switching to Dragon is offered", not w.is_maxed() \
+		and w.next_offer(RandomNumberGenerator.new(), 1) == [_path("Path of the Dragon")])
+	w.apply(_path("Path of the Dragon"))
+	check("switching to Dragon starts over: no dirt burning, Dragon's +5% only, base cone", not _flame(w).burns_dirt \
+		and is_equal_approx(_flame(w).enemy_damage_per_second, 30.0 * 1.05) and is_equal_approx(_flame(w).cone_half_angle_degrees, 25.0))
+	w.apply(volcano)
+	check("switching back to Volcano starts it at level 1 again", w.stacks_of(cone) == 0 and is_equal_approx(_flame(w).cone_half_angle_degrees, 25.0) \
+		and _flame(w).burns_dirt)
 
 	var t := _terrain()
 	var d := _drill(t, Vector2(16, 208))

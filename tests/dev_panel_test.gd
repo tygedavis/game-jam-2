@@ -156,7 +156,8 @@ func test_run_controls_with_a_run() -> void:
 	upgrades.select(1)
 	_panel.controls["upgrade"].pressed.emit()
 	_check("run: Upgrade secondary applies the selected path", main.drill.secondary.path == fixture_def.upgrade_paths[1])
-	_check("run: upgrade list then shows the path's pool", upgrades.item_count == fixture_def.upgrade_paths[1].pool.size())
+	_check("run: upgrade list then shows the path's pool and the switch", upgrades.item_count == fixture_def.upgrade_paths[1].pool.size() + 1 \
+		and upgrades.get_item_text(upgrades.item_count - 1).begins_with("Switch to"))
 	_panel.set_open(false)
 	main.queue_free()
 	await process_frame

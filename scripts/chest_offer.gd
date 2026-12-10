@@ -6,7 +6,7 @@ extends RefCounted
 ## Chest rule (Tyge, 2026-12-08):
 ## - No secondary yet: pick one of up to `SECONDARY_CHOICES` secondaries.
 ## - Have a secondary: the first `UPGRADE_CHESTS_FIRST` chests give it upgrades (the path choice,
-##   then picks from that path's pool, #59).
+##   then a pick from the current path's pool or a switch to another path, #59).
 ## - After that: each chest randomly offers either an upgrade or the option to replace the
 ##   secondary (`REPLACE_CHANCE`). A secondary with nothing left to upgrade (no paths yet, or all
 ##   capped) always gets the replace offer.
@@ -82,6 +82,8 @@ func labels(weapon: Weapon) -> Array[String]:
 		var description: String = option.description
 		if option is WeaponUpgrade and weapon != null and option.max_stacks > 1:
 			text += " (%d/%d)" % [weapon.stacks_of(option) + 1, option.max_stacks]
+		elif option is UpgradePath and weapon != null and weapon.path != null:
+			text = "Switch to %s (starts over at level 1)" % text
 		out.append(text + ("\n" + description if description != "" else ""))
 	if kind == KIND_REPLACE and weapon != null:
 		out.append("Keep %s" % weapon.def.display_name)

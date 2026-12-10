@@ -175,7 +175,10 @@ func test_upgrade_secondary() -> void:
 	_check("upgrade: choosing a path applies", DevActions.upgrade_secondary(main, options[0]))
 	_check("upgrade: the drill's secondary has the path", main.drill.secondary.path == def.upgrade_paths[0])
 	options = DevActions.upgrade_options(main)
-	_check("upgrade: then every uncapped pool upgrade", options == def.upgrade_paths[0].pool)
+	var expected: Array[Resource] = []
+	expected.assign(def.upgrade_paths[0].pool)
+	expected.append(def.upgrade_paths[1])
+	_check("upgrade: then every uncapped pool upgrade and the other path", options == expected)
 	_check("upgrade: a pool upgrade applies", DevActions.upgrade_secondary(main, options[0]))
 	await _finish(main)
 	_check("upgrade: no run is refused", not DevActions.upgrade_secondary(null, def.upgrade_paths[0]))

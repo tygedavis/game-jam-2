@@ -20,6 +20,7 @@ func _initialize() -> void:
 	_test_upgrades_first_then_upgrade_or_replace()
 	_test_no_paths_offers_replace()
 	_test_replace_and_keep()
+	_test_switch_from_a_chest()
 	await _test_in_a_run()
 	quit(1 if _failed else 0)
 
@@ -129,7 +130,9 @@ func _test_upgrades_first_then_upgrade_or_replace() -> void:
 	check("choosing a path applies it", first.apply(d, 0) and d.secondary.path == flame.upgrade_paths[0])
 	var second := ChestOffer.build(d.secondary, secondaries, _rng(2))
 	check("second chest is also an upgrade, drawn from the path's pool", second.kind == ChestOffer.KIND_UPGRADE \
-		and second.options.size() == 1 and d.secondary.path.pool.has(second.options[0]))
+		and d.secondary.path.pool.has(second.options[0]))
+	check("it also offers switching to the other path", second.options.size() == 2 and second.options[1] == flame.upgrade_paths[1] \
+		and second.labels(d.secondary)[1].begins_with("Switch to"))
 	second.apply(d, 0)
 	check("chest upgrades are counted", d.secondary.chest_upgrades == 2)
 	var kinds := {}
@@ -165,6 +168,21 @@ func _test_replace_and_keep() -> void:
 	check("replace equips the new secondary", offer.apply(d, 0) and d.secondary.def.id() == "bomb")
 	d.equip(flame)
 	check("the old secondary's upgrades are gone", d.secondary.path == null and d.secondary.chest_upgrades == 0)
+	d.free()
+
+
+func _test_switch_from_a_chest() -> void:
+	var d := _drill()
+	var flame: WeaponDef = load("res://data/weapons/flamethrower.tres")
+	d.equip(flame)
+	var dragon := flame.upgrade_paths[0]
+	d.secondary.apply(dragon)
+	d.secondary.apply(dragon.pool[0])
+	var offer := ChestOffer.new()
+	offer.kind = ChestOffer.KIND_UPGRADE
+	offer.options = [dragon.pool[0], flame.upgrade_paths[1]] as Array[Resource]
+	check("picking the switch moves to the other path", offer.apply(d, 1) and d.secondary.path == flame.upgrade_paths[1])
+	check("the switched-to path starts at level 1", d.secondary.taken.size() == 1 and d.secondary.stacks_of(dragon.pool[0]) == 0)
 	d.free()
 
 

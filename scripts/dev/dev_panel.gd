@@ -181,7 +181,8 @@ func _fill_upgrades() -> void:
 	_upgrades = DevActions.upgrade_options(DevMode.run)
 	for pick in _upgrades:
 		if pick is UpgradePath:
-			list.add_item("Path: %s" % pick.display_name)
+			var switching: bool = DevMode.run.drill.secondary.path != null
+			list.add_item("%s: %s" % ["Switch to" if switching else "Path", pick.display_name])
 		else:
 			var weapon: Weapon = DevMode.run.drill.secondary
 			list.add_item("%s (%d/%d)" % [pick.display_name, weapon.stacks_of(pick), pick.max_stacks])

@@ -49,8 +49,8 @@ static func equip_weapon(run: Node, def: WeaponDef) -> bool:
 
 
 ## What the secondary can take next, for the dev panel: every path before one is chosen, then every
-## pool upgrade still under its cap (not a random draw, so any upgrade can be tested). Empty when
-## there is no run or no secondary.
+## pool upgrade still under its cap (not a random draw, so any upgrade can be tested) and the other
+## paths to switch to. Empty when there is no run or no secondary.
 static func upgrade_options(run: Node) -> Array[Resource]:
 	var out: Array[Resource] = []
 	if not is_instance_valid(run) or run.drill.secondary == null:
@@ -60,6 +60,7 @@ static func upgrade_options(run: Node) -> Array[Resource]:
 		out.assign(weapon.def.upgrade_paths)
 	else:
 		out.assign(weapon.available_upgrades())
+		out.append_array(weapon.other_paths())
 	return out
 
 

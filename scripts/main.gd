@@ -35,6 +35,11 @@ var _upgrades_hud: Label
 var _results: ResultsScreen
 var _return_prompt: ReturnPrompt
 var _pause_menu: PauseMenu
+var _chest_menu: ChestMenu
+## The chest being opened and what it offers, while the chest menu is up.
+var _chest_offer: ChestOffer
+var _chest_rng := RandomNumberGenerator.new()
+var _chests_opened := 0
 var _gate := SurfaceGate.new()
 var _ended := false
 var _max_row := 0
@@ -94,6 +99,10 @@ func _ready() -> void:
 	_return_prompt.confirmed.connect(_on_return_confirmed)
 	_return_prompt.declined.connect(_on_return_declined)
 	add_child(_return_prompt)
+	_chest_menu = ChestMenu.new()
+	_chest_menu.picked.connect(_on_chest_picked)
+	add_child(_chest_menu)
+	_chest_rng.randomize()
 	_pause_menu = PauseMenu.new()
 	_pause_menu.quit.connect(_on_pause_quit)
 	add_child(_pause_menu)
@@ -119,6 +128,8 @@ func _process(delta: float) -> void:
 	_update_hud()
 	if not _ended and _gate.update(terrain.world_to_cell(drill.position).y):
 		_return_prompt.open()
+	elif not _ended and not get_tree().paused:
+		_check_chest()
 #underground music start
 	if $Undergroundmusic.playing == false:
 		$Undergroundmusic.play()
@@ -132,6 +143,28 @@ func _unhandled_input(event: InputEvent) -> void:
 	if event.physical_keycode == KEY_ESCAPE:
 		get_viewport().set_input_as_handled()
 		_pause_menu.open()
+
+
+## Opens a dug-out chest the drill is touching (#60): marks it opened and shows its offer.
+func _check_chest() -> void:
+	var cell = terrain.chest_touching(drill.rect())
+	if cell == null:
+		return
+	terrain.open_chest(cell)
+	_chests_opened += 1
+	_chest_offer = ChestOffer.build(drill.secondary, ChestOffer.catalog_secondaries(), _chest_rng)
+	var labels := _chest_offer.labels(drill.secondary)
+	if labels.is_empty():
+		_chest_offer = null
+		return # nothing to offer (no secondaries exist)
+	_chest_menu.open(_chest_offer.title(), labels)
+
+
+func _on_chest_picked(index: int) -> void:
+	if _chest_offer != null:
+		_chest_offer.apply(drill, index)
+	_chest_offer = null
+	get_tree().paused = false
 
 
 func _try_spawn() -> void:

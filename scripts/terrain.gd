@@ -38,6 +38,11 @@ const PREVIEW_ROWS := 3
 @export var upgrade_chance := 0.0003
 ## Ids of items the player has maxed this run; they stop spawning (other tiles are unaffected).
 var capped_upgrade_ids := {}
+## Fraction of dirt tiles that hide a secondary weapon chest (#60). A tile with a gem or an upgrade
+## item never also holds a chest.
+@export var chest_chance := 0.0006
+## Shallowest layer chests can appear in (0 = from the top).
+@export var chest_min_layer := 0
 
 ## Thickness of the wall between layers, in pixels. Centred on the layer boundary line.
 @export var barrier_thickness := 12.0
@@ -57,6 +62,7 @@ var _override_by_layer := {}
 var _tiles := {} # Vector2i -> current HP (<= 0 means dug out)
 var _gem_hp := {} # Vector2i -> remaining gem durability (only gems that have been hit)
 var _gems_done := {} # Vector2i -> true once a gem has been collected
+var _chests_opened := {} # Vector2i -> true once a chest has been opened
 var _gem_hit_at := {} # Vector2i -> Time.get_ticks_msec() of the gem's latest hit (drives the shake)
 var _view := Rect2()
 
@@ -333,6 +339,41 @@ func upgrade_at(cell: Vector2i) -> UpgradeItemDef:
 	return null
 
 
+## True if a secondary weapon chest is buried in this tile (#60), opened or not. Deterministic per
+## run from the cell, like gems and upgrade items.
+func chest_at(cell: Vector2i) -> bool:
+	if cell.y < 0 or chest_chance <= 0.0 or profile.layer_of(cell.y) < chest_min_layer:
+		return false
+	var h := _mix(cell.x * 50331653 ^ cell.y * 12582917 ^ _seed ^ 0x2c1b3c6d)
+	if (h % 100000) / 100000.0 >= chest_chance:
+		return false
+	return gem_at(cell) == null and upgrade_at(cell) == null
+
+
+## True if this tile's chest has been dug out (its dirt is gone) and not opened yet. Only then can
+## the drill open it by touching it. A chest never blocks movement.
+func chest_exposed(cell: Vector2i) -> bool:
+	return chest_at(cell) and _hp_at(cell) <= 0.0 and not _chests_opened.has(cell)
+
+
+## The exposed, unopened chest cell that `area` (e.g. the drill's rect) touches, or null.
+func chest_touching(area: Rect2) -> Variant:
+	var a := world_to_cell(area.position)
+	var b := world_to_cell(area.end - Vector2(0.01, 0.01))
+	for y in range(a.y, b.y + 1):
+		for x in range(a.x, b.x + 1):
+			var cell := Vector2i(x, y)
+			if chest_exposed(cell):
+				return cell
+	return null
+
+
+## Marks a chest opened so it can't be opened again and stops being drawn.
+func open_chest(cell: Vector2i) -> void:
+	_chests_opened[cell] = true
+	queue_redraw()
+
+
 func _mix(x: int) -> int:
 	x = ((x >> 16) ^ x) * 0x45d9f3b & 0x7fffffff
 	x = ((x >> 16) ^ x) * 0x45d9f3b & 0x7fffffff
@@ -405,6 +446,8 @@ func _draw() -> void:
 				if upgrade:
 					var spot := Vector2(x + 0.5, y + 0.5) * TILE + (Vector2(6, 6) if gem_at(cell) else Vector2.ZERO)
 					draw_rect(Rect2(spot - Vector2(5, 5), Vector2(10, 10)), upgrade.color)
+			if chest_at(cell) and not _chests_opened.has(cell):
+				_draw_chest(Vector2(x + 0.5, y + 0.5) * TILE, hp <= 0.0)
 			var gem := gem_at(cell)
 			if gem == null or _gems_done.has(cell):
 				continue
@@ -412,6 +455,16 @@ func _draw() -> void:
 			var center := Vector2(x + 0.5, y + 0.5) * TILE + gem_shake_offset(cell)
 			gem.draw_breaking_at(self, center, TILE, gem_fraction(cell))
 	_draw_barriers()
+
+
+## Placeholder chest: a wooden box with a gold band. Dimmed while still buried in dirt.
+func _draw_chest(center: Vector2, exposed: bool) -> void:
+	var shade := 1.0 if exposed else 0.55
+	var body := Rect2(center - Vector2(10, 7), Vector2(20, 14))
+	draw_rect(body, Color(0.55, 0.33, 0.15) * Color(shade, shade, shade))
+	draw_rect(Rect2(body.position + Vector2(0, 4), Vector2(20, 2)), Color(0.95, 0.78, 0.25) * Color(shade, shade, shade))
+	draw_rect(Rect2(center - Vector2(2, 1), Vector2(4, 4)), Color(0.95, 0.78, 0.25) * Color(shade, shade, shade))
+	draw_rect(body, Color(0.25, 0.14, 0.05), false, 1.0)
 
 
 ## Draws every unbroken barrier in view as a full-width metal plate; damage tints it toward red.

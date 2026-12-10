@@ -12,6 +12,8 @@ var limiter: WeaponLimiter
 var path: UpgradePath
 ## Upgrades taken this run (the entering one included), in order, with repeats for stacks.
 var taken: Array[WeaponUpgrade] = []
+## Chests that gave this weapon an upgrade so far this run (the chest rule, #60, counts them).
+var chest_upgrades := 0
 
 
 static func create(weapon_def: WeaponDef) -> Weapon:

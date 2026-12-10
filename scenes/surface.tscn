@@ -16,7 +16,6 @@ catalog = ExtResource("catalog")
 
 [node name="Drill" type="Sprite2D" parent="." unique_id=1118353064]
 position = Vector2(640, 360)
-rotation = 1.5707964
 texture = ExtResource("drill_tex")
 script = ExtResource("sprite_script")
 

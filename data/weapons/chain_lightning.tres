@@ -10,6 +10,7 @@ range_px = 160.0
 bolt_half_width = 4.0
 chain_range_px = 20.0
 max_chains = 3
+hop_seconds = 0.08
 enemy_damage = 15.0
 slow_factor = 0.5
 slow_seconds = 2.0

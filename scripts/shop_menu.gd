@@ -1,12 +1,14 @@
 class_name ShopMenu
 extends CanvasLayer
-## The owner's shop. Call open(); Space/Esc close. It has nothing to sell since the drill upgrade
-## items were removed (#124); surface weapon purchases and unlocks (#58, #61) are planned to stock it.
+## The owner's shop (#61). Call open(); keys 1-9 or a click buy, Space/Esc close. It sells unlocks:
+## each secondary weapon and drill upgrade bought here can then turn up in chests (ShopCatalog).
 
 signal closed
 
 var _title: Label
 var _box: VBoxContainer
+## The things listed, in row order.
+var _items: Array[Resource] = []
 
 
 func _ready() -> void:
@@ -36,7 +38,7 @@ func _ready() -> void:
 	_box.add_theme_constant_override("separation", 8)
 	col.add_child(_box)
 	var hint := Label.new()
-	hint.text = "Space / Esc to leave"
+	hint.text = "1-9 or click to buy    Space / Esc to leave"
 	hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	col.add_child(hint)
 
@@ -55,10 +57,36 @@ func _refresh() -> void:
 	for child in _box.get_children():
 		child.queue_free()
 	_title.text = "THE OWNER'S SHOP    Money: %d" % Save.money
-	var empty := Label.new()
-	empty.text = "Nothing for sale yet"
-	empty.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_box.add_child(empty)
+	_items = ShopCatalog.all()
+	if _items.is_empty():
+		var empty := Label.new()
+		empty.text = "Nothing for sale yet"
+		empty.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		_box.add_child(empty)
+		return
+	for i in _items.size():
+		var b := Button.new()
+		b.text = "%d. %s" % [i + 1, row_text(_items[i], Save.is_unlocked(_items[i]))]
+		b.custom_minimum_size = Vector2(560, 40)
+		b.disabled = not Save.can_unlock(_items[i])
+		b.pressed.connect(_buy.bind(i))
+		_box.add_child(b)
+
+
+## The text of one shop row: kind, name and description, then the price, or "Owned" once bought.
+static func row_text(r: Resource, owned: bool) -> String:
+	var text := "%s: %s" % ["Weapon" if r is WeaponDef else "Drill", r.get("display_name")]
+	var description: String = r.get("description")
+	if description != "":
+		text += " (%s)" % description.split("\n")[0]
+	return text + ("   Owned" if owned else "   Unlock for chests   Cost %d" % ShopCatalog.cost(r))
+
+
+func _buy(i: int) -> void:
+	if i < 0 or i >= _items.size():
+		return
+	if Save.unlock(_items[i]):
+		_refresh()
 
 
 func _input(event: InputEvent) -> void:
@@ -69,3 +97,6 @@ func _input(event: InputEvent) -> void:
 	if key == KEY_ESCAPE or key == KEY_SPACE:
 		get_viewport().set_input_as_handled()
 		close()
+	elif key >= KEY_1 and key <= KEY_9:
+		get_viewport().set_input_as_handled()
+		_buy(key - KEY_1)

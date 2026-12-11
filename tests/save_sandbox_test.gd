@@ -1,6 +1,6 @@
 extends SceneTree
 ## Headless tests for the dev save sandbox in Save: nothing is written while it is on, and leaving
-## it restores the real wallet.
+## it restores the real wallet and shop unlocks.
 ## Run: godot --headless --path . --script tests/save_sandbox_test.gd
 
 const TEST_PATH := "user://save_sandbox_test.json"
@@ -24,6 +24,7 @@ func _real_save() -> Node:
 	var s = load("res://scripts/save.gd").new()
 	s.path = TEST_PATH
 	s.money = 50
+	s.unlocked = ["weapon/bomb"]
 	s.save_game()
 	return s
 
@@ -46,6 +47,7 @@ func test_enter_gives_big_wallet_and_exit_restores() -> void:
 	s.exit_sandbox()
 	_check("exit: flag cleared", not s.sandbox)
 	_check("exit: money restored", s.money == 50)
+	_check("exit: unlocks restored", s.unlocked == ["weapon/bomb"])
 	s.free()
 
 
@@ -53,12 +55,15 @@ func test_nothing_written_while_sandboxed() -> void:
 	var s = _real_save()
 	var before := FileAccess.get_file_as_string(TEST_PATH)
 	s.enter_sandbox()
+	var turret: WeaponDef = load("res://data/weapons/turret.tres")
+	_check("sandbox: can buy an unlock with the big wallet", s.unlock(turret) and s.is_unlocked(turret))
 	s.bank(10)
-	_check("sandbox: banking took effect in memory", s.money == s.SANDBOX_MONEY + 10)
-	_check("sandbox: file is byte-identical after banking",
+	_check("sandbox: banking took effect in memory", s.money == s.SANDBOX_MONEY - turret.unlock_cost + 10)
+	_check("sandbox: file is byte-identical after buying and banking",
 		FileAccess.get_file_as_string(TEST_PATH) == before)
 	s.exit_sandbox()
 	_check("exit: banked money is gone", s.money == 50)
+	_check("exit: sandbox purchase is gone", not s.is_unlocked(turret))
 	_check("exit: file still unchanged", FileAccess.get_file_as_string(TEST_PATH) == before)
 	s.free()
 

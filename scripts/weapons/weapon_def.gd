@@ -17,6 +17,8 @@ const SLOT_SECONDARY := 1
 @export var scales_with_drill_stats := false
 @export var behavior: WeaponBehavior
 @export var limiter: WeaponLimiter
+## Shop price to unlock this secondary, so chests can offer it (#61). Primaries ignore it.
+@export var unlock_cost := 150
 ## A secondary's upgrade paths (#59), usually two. Empty means it has no upgrades yet.
 @export var upgrade_paths: Array[UpgradePath] = []
 ## Placeholder visuals, also the HUD meter color.

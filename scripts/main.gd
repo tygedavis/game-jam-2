@@ -53,6 +53,9 @@ func _ready() -> void:
 	_sync_dev_view()
 	DevMode.changed.connect(_sync_dev_view)
 	_spawn_timer = spawn_cooloff
+	# No chests at all until something is bought at the shop (#61, Tyge's PR #126 review).
+	if not ShopCatalog.all().any(Save.is_unlocked):
+		terrain.chest_chance = 0.0
 	drill.hp = drill.max_hp
 	drill.position = SPAWN
 	camera.position = drill.position
@@ -146,12 +149,16 @@ func _check_chest() -> void:
 		return
 	terrain.open_chest(cell)
 	_chests_opened += 1
-	_chest_offer = ChestOffer.build(drill.secondary, ChestOffer.catalog_secondaries(), _chest_rng,
-		drill.available_upgrades(DrillUpgrade.all()))
+	# Only what was bought at the shop can be offered (#61).
+	var secondaries: Array[WeaponDef] = []
+	secondaries.assign(ChestOffer.catalog_secondaries().filter(Save.is_unlocked))
+	var drill_upgrades: Array[DrillUpgrade] = []
+	drill_upgrades.assign(DrillUpgrade.all().filter(Save.is_unlocked))
+	_chest_offer = ChestOffer.build(drill.secondary, secondaries, _chest_rng, drill.available_upgrades(drill_upgrades))
 	var labels := _chest_offer.labels(drill.secondary, drill)
 	if labels.is_empty():
 		_chest_offer = null
-		return # nothing to offer (no secondaries exist)
+		return # nothing to offer (nothing unlocked beyond what the drill already has)
 	_chest_menu.open(_chest_offer.title(), labels)
 
 

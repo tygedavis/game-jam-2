@@ -141,7 +141,8 @@ func _physics_process(delta: float) -> void:
 		chase.take_damage(def.contact_damage)
 	_flash = maxf(_flash - delta, 0.0)
 	_sprite.flip_h = (chase.position.x < position.x) != def.sprite_faces_left # face what it chases
-	_sprite.modulate = Color(1, 0.3, 0.3) if _flash > 0.0 else Color.WHITE # hit flash (red tint)
+	# Hit flash (red tint); orange while burning (temporary, to see Ignite while playtesting).
+	_sprite.modulate = Color(1, 0.3, 0.3) if _flash > 0.0 else (Color(1, 0.6, 0.2) if is_burning() else Color.WHITE)
 	queue_redraw()
 	_tick_burn(delta)
 

@@ -34,6 +34,7 @@ func _initialize() -> void:
 	_test_barrier()
 	_test_edge_cases()
 	_test_fuel()
+	await _test_effect()
 	quit(1 if _failed else 0)
 
 
@@ -177,3 +178,22 @@ func _test_fuel() -> void:
 	check("flame stops after about 2 s of fuel", steps >= 18 and steps <= 22)
 	check("fuel meter reads near empty", w.limiter.fraction() < 0.1)
 	d.queue_free()
+
+
+## The temporary flame visual matches the damage cone and stops shortly after firing ends.
+func _test_effect() -> void:
+	var t := _terrain()
+	var d := _drill(t, Vector2(16, 208))
+	var w := _weapon(120.0)
+	w.behavior.fire(d, w, Vector2.RIGHT, 0.016)
+	var effect := d.get_node_or_null(FlameEffect.NODE_NAME) as FlameEffect
+	check("firing shows the flame effect", effect != null and effect.is_showing() and effect.particles.emitting)
+	if effect == null:
+		return
+	check("particles spread over the cone", is_equal_approx(effect.particles.spread, 25.0))
+	check("particles reach the range", is_equal_approx(effect.particles.initial_velocity_min * FlameEffect.LIFETIME, 120.0))
+	w.behavior.fire(d, w, Vector2.RIGHT, 0.016)
+	check("one effect per drill", d.get_children().filter(func(c): return c is FlameEffect).size() == 1)
+	for i in 20:
+		await process_frame
+	check("the flame stops after firing ends", not effect.is_showing() and not effect.particles.emitting)

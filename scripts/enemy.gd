@@ -143,7 +143,8 @@ func _physics_process(delta: float) -> void:
 	_sprite.flip_h = (chase.position.x < position.x) != def.sprite_faces_left # face what it chases
 	# Hit flash (red tint); orange while burning (temporary, to see Ignite while playtesting).
 	_sprite.modulate = Color(1, 0.3, 0.3) if _flash > 0.0 else (Color(1, 0.6, 0.2) if is_burning() else Color.WHITE)
-	queue_redraw()
+	if def.sprite == null:
+		queue_redraw() # only the placeholder square is drawn by this node (flash colour)
 	_tick_burn(delta)
 
 
@@ -199,16 +200,35 @@ func _apply_knockback(delta: float) -> void:
 		_knockback = Vector2.ZERO
 
 
-## Other live enemies. Dying ones are skipped so a kill frees the space right away.
-func _other_enemies() -> Array[Enemy]:
-	var out: Array[Enemy] = []
+## Every enemy in the tree, shared by all enemies for one physics step so each does not rebuild the
+## list from the group (that was O(n^2) allocations per step). Rebuilt when the physics frame or the
+## number of enemies changes.
+static var _all_frame := -1
+static var _all_count := -1
+static var _all: Array[Enemy] = []
+
+
+## Every enemy in the tree, shared and read-only. Callers skip themselves, freed and dying ones
+## (see _is_other_live) so a kill frees the space right away.
+func _all_enemies() -> Array[Enemy]:
 	if not is_inside_tree():
-		return out
-	for node in get_tree().get_nodes_in_group("enemies"):
-		var other := node as Enemy
-		if other and other != self and not other.is_dying():
-			out.append(other)
-	return out
+		return []
+	var tree := get_tree()
+	var frame := Engine.get_physics_frames()
+	var count := tree.get_node_count_in_group("enemies")
+	if frame != _all_frame or count != _all_count:
+		_all.clear()
+		for node in tree.get_nodes_in_group("enemies"):
+			var enemy := node as Enemy
+			if enemy:
+				_all.append(enemy)
+		_all_frame = frame
+		_all_count = count
+	return _all
+
+
+func _is_other_live(other: Enemy) -> bool:
+	return other != self and is_instance_valid(other) and not other.is_dying()
 
 
 ## True if moving into `next` would push further into another enemy. A move that reduces an
@@ -216,7 +236,9 @@ func _other_enemies() -> Array[Enemy]:
 ## inside one; _separate() pushes overlapping enemies apart.
 func _would_bump_enemy(next: Rect2) -> bool:
 	var here := rect()
-	for other in _other_enemies():
+	for other in _all_enemies():
+		if not _is_other_live(other):
+			continue
 		var theirs := other.rect()
 		if next.intersection(theirs).get_area() > here.intersection(theirs).get_area() + 0.001:
 			return true
@@ -227,8 +249,8 @@ func _would_bump_enemy(next: Rect2) -> bool:
 ## visibly hit. Only moves into open ground (it never digs or passes a barrier to separate).
 func _separate(delta: float) -> void:
 	var push := Vector2.ZERO
-	for other in _other_enemies():
-		if not rect().intersects(other.rect()):
+	for other in _all_enemies():
+		if not _is_other_live(other) or not rect().intersects(other.rect()):
 			continue
 		var away := position - other.position
 		if away.is_zero_approx():

@@ -59,10 +59,13 @@ var _gems_done := {} # Vector2i -> true once a gem has been collected
 var reveal_buried_chests := false:
 	set(value):
 		reveal_buried_chests = value
-		queue_redraw()
+		_dirty = true
 var _chests_opened := {} # Vector2i -> true once a chest has been opened
 var _gem_hit_at := {} # Vector2i -> Time.get_ticks_msec() of the gem's latest hit (drives the shake)
 var _view := Rect2()
+# Set by anything that changes how the terrain looks. The terrain redraws at most once per frame
+# (from _process), however many times physics digs or damages tiles in that frame.
+var _dirty := false
 
 
 func _ready() -> void:
@@ -114,7 +117,7 @@ func barrier_alive(layer: int) -> bool:
 ## Breaks a barrier outright: no signals, no payout. Safe to call twice.
 func mark_barrier_broken(layer: int) -> void:
 	_barriers_done[layer] = true
-	queue_redraw()
+	_dirty = true
 
 
 ## Clears every dirt tile and gem in `cells` (tile coordinates). Gems are removed without being
@@ -128,7 +131,7 @@ func carve(cells: Rect2i) -> void:
 			_tiles[cell] = 0.0
 			if _gem_alive(cell):
 				_gems_done[cell] = true
-	queue_redraw()
+	_dirty = true
 
 
 ## Remaining HP of a barrier as a fraction (1 = untouched).
@@ -158,7 +161,7 @@ func damage_barrier(layer: int, amount: float, at_x: float) -> bool:
 	var left := maxf(_barriers_hp.get(layer, barrier_max_hp(layer)) - amount, 0.0)
 	_barriers_hp[layer] = left
 	var at := Vector2(at_x, barrier_y(layer))
-	queue_redraw()
+	_dirty = true
 	if left > 0.0:
 		barrier_hit.emit(layer, left / barrier_max_hp(layer), at)
 		return false
@@ -254,7 +257,7 @@ func damage(cell: Vector2i, amount: float, collect := false) -> bool:
 	if is_dirt(cell):
 		var hp := maxf(_hp_at(cell) - amount, 0.0)
 		_tiles[cell] = hp
-		queue_redraw()
+		_dirty = true
 		return hp <= 0.0
 	if not collect or not gem_exposed(cell):
 		return false
@@ -262,7 +265,7 @@ func damage(cell: Vector2i, amount: float, collect := false) -> bool:
 	var left := maxf(_gem_hp.get(cell, def.durability) - amount, 0.0)
 	_gem_hp[cell] = left
 	_gem_hit_at[cell] = Time.get_ticks_msec()
-	queue_redraw()
+	_dirty = true
 	if left > 0.0:
 		return false
 	_gems_done[cell] = true
@@ -339,7 +342,7 @@ func chest_touching(area: Rect2) -> Variant:
 ## Marks a chest opened so it can't be opened again and stops being drawn.
 func open_chest(cell: Vector2i) -> void:
 	_chests_opened[cell] = true
-	queue_redraw()
+	_dirty = true
 
 
 func _mix(x: int) -> int:
@@ -357,42 +360,67 @@ func set_view(rect: Rect2) -> void:
 	queue_redraw()
 
 
-## Draws one dirt tile at cell (x, y). `fraction` is remaining HP (1 = untouched); damage darkens it.
-func _draw_dirt(x: int, y: int, fraction: float) -> void:
+## How the dirt in one row is drawn. Worked out once per row, not once per tile.
+class RowStyle:
+	var tex: Texture2D
+	var variants := 1
+	var region_size := Vector2.ZERO
+	var base := Color.WHITE # the layer colour (the tile tint, or the flat fill without a texture)
+	var base_alt := Color.WHITE # the lighter checker colour for the flat fill
+	var tinted := true # the profile's texture is tinted with the layer colour; a layer's own is not
+
+
+func _row_style(y: int) -> RowStyle:
+	var style := RowStyle.new()
 	var layer := profile.layer_of(y)
 	var o: LayerDef = _override_by_layer.get(layer)
-	var tex: Texture2D = null
-	var variants := 1
-	var tint := true # the profile's texture is tinted with the layer colour; a layer's own is not
+	var tint := true
 	if o and o.tile_texture:
-		tex = o.tile_texture
-		variants = o.tile_variants
+		style.tex = o.tile_texture
+		style.variants = o.tile_variants
 		tint = false
 	elif profile.tile_texture:
-		tex = profile.tile_texture
-		variants = profile.tile_variants
+		style.tex = profile.tile_texture
+		style.variants = profile.tile_variants
+	style.base = layer_color(y)
+	if style.tex == null:
+		style.base_alt = style.base.lightened(0.05)
+	else:
+		style.variants = maxi(style.variants, 1)
+		style.region_size = Vector2(style.tex.get_width() / float(style.variants), style.tex.get_height())
+		style.tinted = tint
+		if not tint:
+			style.base = Color.WHITE
+	return style
+
+
+## Draws one dirt tile at cell (x, y). `fraction` is remaining HP (1 = untouched); damage darkens it.
+func _draw_dirt(x: int, y: int, fraction: float) -> void:
+	_draw_dirt_styled(x, y, fraction, _row_style(y))
+
+
+func _draw_dirt_styled(x: int, y: int, fraction: float, style: RowStyle) -> void:
 	var rect := Rect2(x * TILE, y * TILE, TILE, TILE)
 	var shade := 1.0 - fraction
-	if tex == null:
-		var c := layer_color(y)
-		c = c.lightened(0.05) if (x + y) % 2 == 0 else c
+	if style.tex == null:
+		var c := style.base_alt if (x + y) % 2 == 0 else style.base
 		draw_rect(rect, c.darkened(shade) if fraction < 1.0 else c)
 		return
-	variants = maxi(variants, 1)
-	var cell := Vector2(tex.get_width() / float(variants), tex.get_height())
-	var pick := (_mix(x * 73856093 ^ y * 19349663) % variants) if variants > 1 else 0
-	var modulate_color := layer_color(y) if tint else Color.WHITE
+	var pick := (_mix(x * 73856093 ^ y * 19349663) % style.variants) if style.variants > 1 else 0
+	var modulate_color := style.base
 	if fraction < 1.0:
 		modulate_color = modulate_color.darkened(shade)
-	draw_texture_rect_region(tex, rect, Rect2(Vector2(pick * cell.x, 0.0), cell), modulate_color)
+	draw_texture_rect_region(style.tex, rect, Rect2(Vector2(pick * style.region_size.x, 0.0), style.region_size),
+		modulate_color)
 
 
 func _process(_delta: float) -> void:
-	if Engine.is_editor_hint():
-		queue_redraw() # keep the editor preview live while art or settings change
+	if Engine.is_editor_hint() or _dirty:
+		queue_redraw() # the editor preview stays live while art or settings change
 
 
 func _draw() -> void:
+	_dirty = false
 	if Engine.is_editor_hint():
 		_draw_preview()
 		return
@@ -405,17 +433,20 @@ func _draw() -> void:
 	var to := world_to_cell(_view.end)
 	for y in range(maxi(from.y, 0), to.y + 1):
 		var full := max_hp(y)
+		var style := _row_style(y)
 		for x in range(from.x, to.x + 1):
 			var cell := Vector2i(x, y)
-			var hp := _hp_at(cell)
+			var hp: float = _tiles.get(cell, full)
 			if hp > 0.0:
-				_draw_dirt(x, y, hp / full) # damaged tiles darken so progress is visible
-			if chest_exposed(cell): # buried chests stay hidden until their dirt is mined
+				_draw_dirt_styled(x, y, hp / full, style) # damaged tiles darken so progress is visible
+				if reveal_buried_chests and chest_at(cell) and not _chests_opened.has(cell):
+					_draw_buried_chest(Vector2(x + 0.5, y + 0.5) * TILE)
+			elif chest_at(cell) and not _chests_opened.has(cell): # chests stay hidden until their dirt is mined
 				_draw_chest(Vector2(x + 0.5, y + 0.5) * TILE)
-			elif reveal_buried_chests and hp > 0.0 and chest_at(cell) and not _chests_opened.has(cell):
-				_draw_buried_chest(Vector2(x + 0.5, y + 0.5) * TILE)
+			if _gems_done.has(cell):
+				continue
 			var gem := gem_at(cell)
-			if gem == null or _gems_done.has(cell):
+			if gem == null:
 				continue
 			# A gem is drawn in its tile, cracking more as it is dug out and shaking briefly on each hit.
 			var center := Vector2(x + 0.5, y + 0.5) * TILE + gem_shake_offset(cell)

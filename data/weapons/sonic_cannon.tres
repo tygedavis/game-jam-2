@@ -6,8 +6,6 @@
 
 [sub_resource type="Resource" id="Behavior"]
 script = ExtResource("2")
-radius_px = 80.0
-push_speed = 480.0
 
 [sub_resource type="Resource" id="Limiter"]
 script = ExtResource("3")

@@ -12,6 +12,9 @@ var terrain: Terrain
 var velocity := Vector2.ZERO
 var damage := 0.0
 var _travelled := 0.0
+## Set for a shot from a turret (#111): an enemy it hits starts chasing the shooter, and the shot
+## stops at barriers without damaging them (only the player can break barriers).
+var shooter: Node2D
 
 
 func setup(ground: Terrain, from: Vector2, direction: Vector2, shot_speed: float, shot_damage: float) -> void:
@@ -38,7 +41,8 @@ func _hit_something() -> bool:
 	var hit_box := Rect2(position - Vector2(RADIUS, RADIUS), Vector2(RADIUS, RADIUS) * 2.0)
 	var barrier := terrain.barrier_layer_in_rect(hit_box)
 	if barrier >= 1:
-		terrain.damage_barrier(barrier, damage, position.x)
+		if shooter == null:
+			terrain.damage_barrier(barrier, damage, position.x)
 		return true
 	if terrain.is_solid(terrain.world_to_cell(position)):
 		return true
@@ -46,6 +50,8 @@ func _hit_something() -> bool:
 		var enemy := node as Enemy
 		if enemy and not enemy.is_dying() and enemy.rect().intersects(hit_box):
 			enemy.take_damage(damage)
+			if shooter != null and is_instance_valid(shooter):
+				enemy.distract(shooter)
 			return true
 	return false
 

@@ -6,10 +6,6 @@
 
 [sub_resource type="Resource" id="Behavior"]
 script = ExtResource("2")
-drop_offset = 28.0
-lifetime = 10.0
-seconds_per_damage = 0.1
-range_px = 240.0
 
 [sub_resource type="Resource" id="Limiter"]
 script = ExtResource("3")

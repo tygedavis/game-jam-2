@@ -48,6 +48,30 @@ static func equip_weapon(run: Node, def: WeaponDef) -> bool:
 	return true
 
 
+## What the secondary can take next, for the dev panel: every path before one is chosen, then every
+## pool upgrade still under its cap (not a random draw, so any upgrade can be tested) and the other
+## paths to switch to. Empty when there is no run or no secondary.
+static func upgrade_options(run: Node) -> Array[Resource]:
+	var out: Array[Resource] = []
+	if not is_instance_valid(run) or run.drill.secondary == null:
+		return out
+	var weapon: Weapon = run.drill.secondary
+	if weapon.path == null:
+		out.assign(weapon.def.upgrade_paths)
+	else:
+		out.assign(weapon.available_upgrades())
+		out.append_array(weapon.other_paths())
+	return out
+
+
+## Applies a path or upgrade to the run's secondary, the same way a chest will. Returns false if it
+## did not apply.
+static func upgrade_secondary(run: Node, pick: Resource) -> bool:
+	if not is_instance_valid(run) or run.drill.secondary == null:
+		return false
+	return run.drill.secondary.apply(pick)
+
+
 ## Removes every enemy (not counted as kills). Returns how many.
 static func kill_enemies(run: Node) -> int:
 	if not is_instance_valid(run):

@@ -6,7 +6,8 @@ extends CanvasLayer
 const PerfOverlay := preload("res://scripts/dev/perf_overlay.gd")
 
 ## Controls by key, so tests can drive them: invincible, noclip, infinite_money, spawning_paused,
-## perf_overlay, skip_down, skip_up, kill, item_list, give, weapon_list, equip, status.
+## perf_overlay, skip_down, skip_up, kill, item_list, give, weapon_list, equip, upgrade_list,
+## upgrade, status.
 var controls := {}
 
 ## The performance overlay, shown while DevMode.perf_overlay is on (panel open or not).
@@ -14,6 +15,8 @@ var perf_overlay: Control
 
 ## The weapons listed in weapon_list, in order.
 var _weapons: Array[WeaponDef] = []
+## The secondary's paths or upgrades listed in upgrade_list, in order.
+var _upgrades: Array[Resource] = []
 
 var _open := false
 ## True if opening the panel is what paused the game. Closing then unpauses it; if something else
@@ -53,6 +56,7 @@ func set_open(open: bool) -> void:
 	if open:
 		_fill_items()
 		_fill_weapons()
+		_fill_upgrades()
 	_refresh()
 
 
@@ -122,6 +126,13 @@ func _build() -> void:
 	weapon_row.add_child(weapons)
 	controls["weapon_list"] = weapons
 	_add_button(weapon_row, "equip", "Equip weapon", _equip_selected)
+	var upgrade_row := HBoxContainer.new()
+	col.add_child(upgrade_row)
+	var upgrades := OptionButton.new()
+	upgrades.custom_minimum_size = Vector2(260, 0)
+	upgrade_row.add_child(upgrades)
+	controls["upgrade_list"] = upgrades
+	_add_button(upgrade_row, "upgrade", "Upgrade secondary", _upgrade_selected)
 
 
 func _add_toggle(parent: Node, key: String, text: String, on_toggled: Callable) -> void:
@@ -153,6 +164,28 @@ func _equip_selected() -> void:
 	if list.selected < 0 or list.selected >= _weapons.size():
 		return
 	DevActions.equip_weapon(DevMode.run, _weapons[list.selected])
+	_fill_upgrades()
+
+
+func _upgrade_selected() -> void:
+	var list: OptionButton = controls["upgrade_list"]
+	if list.selected < 0 or list.selected >= _upgrades.size():
+		return
+	DevActions.upgrade_secondary(DevMode.run, _upgrades[list.selected])
+	_fill_upgrades()
+
+
+func _fill_upgrades() -> void:
+	var list: OptionButton = controls["upgrade_list"]
+	list.clear()
+	_upgrades = DevActions.upgrade_options(DevMode.run)
+	for pick in _upgrades:
+		if pick is UpgradePath:
+			var switching: bool = DevMode.run.drill.secondary.path != null
+			list.add_item("%s: %s" % ["Switch to" if switching else "Path", pick.display_name])
+		else:
+			var weapon: Weapon = DevMode.run.drill.secondary
+			list.add_item("%s (%d/%d)" % [pick.display_name, weapon.stacks_of(pick), pick.max_stacks])
 
 
 func _fill_weapons() -> void:
@@ -180,10 +213,11 @@ func _refresh() -> void:
 	for key in ["invincible", "noclip", "infinite_money", "spawning_paused", "perf_overlay"]:
 		(controls[key] as CheckButton).set_pressed_no_signal(DevMode.get(key))
 	var in_run := DevMode.run != null
-	for key in ["skip_down", "skip_up", "kill", "give", "equip"]:
+	for key in ["skip_down", "skip_up", "kill", "give", "equip", "upgrade"]:
 		(controls[key] as Button).disabled = not in_run
 	(controls["item_list"] as OptionButton).disabled = not in_run
 	(controls["weapon_list"] as OptionButton).disabled = not in_run
+	(controls["upgrade_list"] as OptionButton).disabled = not in_run
 	var status: Label = controls["status"]
 	status.text = DevMode.status_text()
 	status.visible = status.text != ""

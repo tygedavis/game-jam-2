@@ -62,6 +62,14 @@ static func upgrade_secondary(run: Node, pick: Resource) -> bool:
 	return run.drill.secondary.apply(pick)
 
 
+## Gives the run's drill one stack of a drill upgrade, the same way a chest does (#124). Returns
+## false with no run or at the upgrade's cap.
+static func upgrade_drill(run: Node, upgrade: DrillUpgrade) -> bool:
+	if not is_instance_valid(run):
+		return false
+	return run.drill.apply_upgrade(upgrade)
+
+
 ## Removes every enemy (not counted as kills). Returns how many.
 static func kill_enemies(run: Node) -> int:
 	if not is_instance_valid(run):

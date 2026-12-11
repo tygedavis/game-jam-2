@@ -21,6 +21,7 @@ func _initialize() -> void:
 	_test_no_paths_offers_only_secondaries()
 	_test_apply_picks()
 	_test_switch_from_a_chest()
+	_test_drill_upgrade_offers()
 	await _test_in_a_run()
 	quit(1 if _failed else 0)
 
@@ -201,6 +202,48 @@ func _test_switch_from_a_chest() -> void:
 	d.free()
 
 
+## Drill upgrades (#124) join the chest pool while under their cap, apply to the drill, and only
+## raise dig power.
+func _test_drill_upgrade_offers() -> void:
+	var d := _drill()
+	var dig: DrillUpgrade = load("res://data/drill_upgrades/dig_power.tres")
+	check("data: the dig power upgrade is found by DrillUpgrade.all()", DrillUpgrade.all().has(dig))
+	var secondaries := ChestOffer.catalog_secondaries()
+	var with_dig := [0, 0] # [offers with no secondary, offers with a secondary]
+	for seed_value in 60:
+		if ChestOffer.build(null, secondaries, _rng(seed_value), d.available_upgrades([dig])).options.has(dig):
+			with_dig[0] += 1
+	d.equip(load("res://data/weapons/flamethrower.tres"))
+	for seed_value in 60:
+		if ChestOffer.build(d.secondary, secondaries, _rng(seed_value), d.available_upgrades([dig])).options.has(dig):
+			with_dig[1] += 1
+	check("offered sometimes, not always, with no secondary", with_dig[0] > 0 and with_dig[0] < 60)
+	check("offered sometimes, not always, with a secondary", with_dig[1] > 0 and with_dig[1] < 60)
+	check("not offered when not passed in", not ChestOffer.build(d.secondary, secondaries, _rng(1)).options.has(dig))
+
+	var offer := ChestOffer.new()
+	offer.options = [dig] as Array[Resource]
+	check("title is generic when a drill upgrade is offered", offer.title() == "Chest: choose one")
+	var labels := offer.labels(d.secondary, d)
+	check("label names the drill and the next stack", labels[0].begins_with("Drill: %s (1/%d)" % [dig.display_name, dig.max_stacks]))
+	var power := d.dig_power()
+	var damage := d.attack_damage
+	var interval := d.attack_interval
+	check("picking it applies", offer.apply(d, 0))
+	check("dig power goes up by its percent", is_equal_approx(d.dig_power(), power * (1.0 + dig.dig_power_percent)))
+	check("attacks are unchanged", d.attack_damage == damage and d.attack_interval == interval)
+	offer.apply(d, 0)
+	check("stacks add up, not compound", is_equal_approx(d.dig_power(), power * (1.0 + 2.0 * dig.dig_power_percent)))
+	for i in dig.max_stacks:
+		offer.apply(d, 0)
+	check("stops at its cap", d.stacks_of_upgrade(dig) == dig.max_stacks and not offer.apply(d, 0))
+	check("a capped upgrade is no longer available", d.available_upgrades([dig]).is_empty())
+	var fresh := Drill.new()
+	check("a new drill (next run) starts without it", fresh.upgrades.is_empty())
+	fresh.free()
+	d.free()
+
+
 func _test_in_a_run() -> void:
 	paused = false
 	var main: Node = load("res://scenes/main.tscn").instantiate()
@@ -216,9 +259,12 @@ func _test_in_a_run() -> void:
 	await process_frame
 	var menu: ChestMenu = main._chest_menu
 	check("run: touching a dug-out chest opens the chest menu", menu.is_open() and paused)
-	check("run: no secondary yet, so it offers secondaries", menu.title_text().contains("secondary weapon") and menu.buttons.size() >= 2)
+	var options: Array[Resource] = main._chest_offer.options
+	var weapon_at := options.find_custom(func(o: Resource) -> bool: return o is WeaponDef)
+	check("run: no secondary yet, so it offers secondaries (and maybe a drill upgrade)", weapon_at >= 0
+		and options.all(func(o: Resource) -> bool: return o is WeaponDef or o is DrillUpgrade) and menu.buttons.size() >= 2)
 	check("run: the chest is marked opened", not t.chest_exposed(cell))
-	menu.buttons[0].pressed.emit()
+	menu.buttons[weapon_at].pressed.emit()
 	check("run: picking equips a secondary and resumes", main.drill.secondary != null and not paused and not menu.is_open())
 	var dev := root.get_node("DevMode")
 	check("run: buried chests hidden by default", not t.reveal_buried_chests)

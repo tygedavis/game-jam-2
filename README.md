@@ -38,6 +38,7 @@ production or plain release builds.
 | Pause enemy spawning | No new enemies appear. |
 | Skip layer down / up | Jumps the drill to the next layer down (breaking its barrier, no payout) or back up one. Run only. |
 | Kill all enemies | Removes every enemy on screen. Run only. |
+| Upgrade drill | Pick a drill upgrade (such as Harder Bit, +dig power) and add one stack of it for this run, the same as a chest. Run only. |
 
 While any toggle is on, a yellow `DEV: ...` line shows at the bottom left, so you know a cheat is active. The toggles stay on
 between the surface and runs until you turn them off or quit.

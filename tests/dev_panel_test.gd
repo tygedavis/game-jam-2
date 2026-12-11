@@ -144,6 +144,13 @@ func test_run_controls_with_a_run() -> void:
 	_check("run: Skip layer down breaks barrier 1", not main.terrain.barrier_alive(1))
 	_check("run: no Give item row (drill upgrade items removed, #124)",
 		not _panel.controls.has("give") and not _panel.controls.has("item_list"))
+	var drill_list: OptionButton = _panel.controls["drill_upgrade_list"]
+	_check("run: drill upgrade list is every drill upgrade", drill_list.item_count == DrillUpgrade.all().size() and drill_list.item_count >= 1)
+	var power: float = main.drill.dig_power()
+	drill_list.select(0)
+	_panel.controls["upgrade_drill"].pressed.emit()
+	_check("run: Upgrade drill raises dig power", main.drill.dig_power() > power)
+	_check("run: the list shows the new stack count", drill_list.get_item_text(0).contains("(1/"))
 	var weapons := WeaponCatalog.all()
 	_check("run: weapon list is the weapon catalog", _panel.controls["weapon_list"].item_count == weapons.size())
 	_panel.controls["weapon_list"].select(weapons.find(load("res://data/weapons/flamethrower.tres")))

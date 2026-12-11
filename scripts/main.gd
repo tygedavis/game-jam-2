@@ -146,8 +146,9 @@ func _check_chest() -> void:
 		return
 	terrain.open_chest(cell)
 	_chests_opened += 1
-	_chest_offer = ChestOffer.build(drill.secondary, ChestOffer.catalog_secondaries(), _chest_rng)
-	var labels := _chest_offer.labels(drill.secondary)
+	_chest_offer = ChestOffer.build(drill.secondary, ChestOffer.catalog_secondaries(), _chest_rng,
+		drill.available_upgrades(DrillUpgrade.all()))
+	var labels := _chest_offer.labels(drill.secondary, drill)
 	if labels.is_empty():
 		_chest_offer = null
 		return # nothing to offer (no secondaries exist)

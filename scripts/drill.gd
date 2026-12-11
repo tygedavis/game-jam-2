@@ -4,8 +4,8 @@ extends Node2D
 ## Digging is automatic: whenever dirt or a gem touches the drill's leading edge, it damages that
 ## dirt continuously. Attacks come from weapons: a primary (left click) and an optional secondary
 ## (right click), both aimed at the mouse. See scripts/weapons/.
-## Dig power is derived from the drill's own attack stats below (damage / interval). Nothing changes
-## them during a run: the drill upgrade items were removed (#124), and weapon upgrades only change weapons.
+## Dig power starts from the drill's own attack stats below (damage / interval) and is raised only by
+## DrillUpgrades from chests (#124), which never change attacks. Weapon upgrades only change weapons.
 
 @export var speed := 180.0
 ## Seconds between attacks.
@@ -29,6 +29,9 @@ var _half := Vector2(12, 12)
 ## The weapons in the two slots. The primary is the default weapon; the secondary starts empty.
 var primary: Weapon
 var secondary: Weapon
+
+## DrillUpgrades taken this run, with repeats for stacks (a new run has a new Drill, so they reset).
+var upgrades: Array[DrillUpgrade] = []
 
 const DEFAULT_PRIMARY := preload("res://data/weapons/basic_gun.tres")
 ## World y of the ground line (top of row 0). The drill can drive along it but never rise above it.
@@ -175,9 +178,33 @@ func _crosses_barrier(center: Vector2) -> bool:
 	return terrain.barrier_layer_in_rect(rect().merge(Rect2(center - _half, _half * 2.0))) >= 1
 
 
-## Dirt damage per second while digging (same output as the old attack timer).
+## Dirt damage per second while digging: the base (damage / interval) raised by drill upgrades.
 func dig_power() -> float:
-	return attack_damage / attack_interval
+	var bonus := 0.0
+	for upgrade in upgrades:
+		bonus += upgrade.dig_power_percent
+	return attack_damage / attack_interval * (1.0 + bonus)
+
+
+func stacks_of_upgrade(upgrade: DrillUpgrade) -> int:
+	return upgrades.count(upgrade)
+
+
+## The drill upgrades from `all` that are not at their cap yet.
+func available_upgrades(all: Array[DrillUpgrade]) -> Array[DrillUpgrade]:
+	var out: Array[DrillUpgrade] = []
+	for upgrade in all:
+		if upgrade != null and stacks_of_upgrade(upgrade) < upgrade.max_stacks and not out.has(upgrade):
+			out.append(upgrade)
+	return out
+
+
+## Takes one stack of a drill upgrade. Returns false (and changes nothing) at its cap.
+func apply_upgrade(upgrade: DrillUpgrade) -> bool:
+	if upgrade == null or stacks_of_upgrade(upgrade) >= upgrade.max_stacks:
+		return false
+	upgrades.append(upgrade)
+	return true
 
 
 ## Damages one tile on the drill's leading edge (see dig_target()). Breaking a gem out collects it.

@@ -1,0 +1,8 @@
+[gd_resource type="Resource" script_class="DrillUpgrade" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/data/drill_upgrade.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+display_name = "Harder Bit"
+description = "+20% dig power for this run"

@@ -15,8 +15,6 @@ const OWNER_X := 160.0
 ## The dog's walk cycle, shown while it moves: one row of square frames, art facing right.
 ## When the dog stands still it shows the Dog node's own Texture (the idle pose).
 @export var dog_walk_texture: Texture2D
-## The upgrade items the owner sells (unlocks and upgrades). Edit the catalog .tres to stock the shop.
-@export var catalog: ItemCatalog
 
 var _dog_x := 300.0
 var _facing := 1
@@ -88,7 +86,7 @@ func _unhandled_input(event: InputEvent) -> void:
 	if _near_drill():
 		get_tree().change_scene_to_file(RUN_SCENE)
 	elif _near_owner():
-		_shop.open(catalog)
+		_shop.open()
 
 
 ## Swaps the dog between its idle pose and its walk cycle (AutoSprite plays the walk frames).

@@ -6,8 +6,8 @@ extends Resource
 const TARGET_BEHAVIOR := 0
 const TARGET_LIMITER := 1
 
-## PERCENT adds `value` as a fraction of the base value (0.05 = +5%); stacks add up, not compound,
-## like upgrade items. ADD adds `value` per stack. SET replaces the value (a bool property is set
+## PERCENT adds `value` as a fraction of the base value (0.05 = +5%); stacks add up, not compound
+## (3 x +10% = +30%). ADD adds `value` per stack. SET replaces the value (a bool property is set
 ## to `value != 0`).
 const OP_PERCENT := 0
 const OP_ADD := 1

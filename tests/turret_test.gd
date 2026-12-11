@@ -30,7 +30,6 @@ func _terrain() -> Terrain:
 	var t := Terrain.new()
 	t.profile = load("res://data/terrain_profile.tres")
 	t.gem_chance = 0.0
-	t.upgrade_chance = 0.0
 	root.add_child(t)
 	t.carve(Rect2i(-12, 4, 25, 8))
 	return t
@@ -168,7 +167,6 @@ func _shot_at_barrier(from_turret: bool) -> float:
 	var t := Terrain.new()
 	t.profile = TerrainProfile.new()
 	t.gem_chance = 0.0
-	t.upgrade_chance = 0.0
 	root.add_child(t)
 	for y in range(30, 40):
 		t.damage(Vector2i(0, y), 1.0e9)

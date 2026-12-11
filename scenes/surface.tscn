@@ -2,7 +2,6 @@
 
 [ext_resource type="Script" uid="uid://ddo84qutc2hiu" path="res://scripts/surface.gd" id="1"]
 [ext_resource type="AudioStream" uid="uid://7m5tae3iv5b3" path="res://Music/music 1.mp3" id="7_gtwyy"]
-[ext_resource type="Resource" path="res://data/item_catalog.tres" id="catalog"]
 [ext_resource type="Texture2D" uid="uid://ebrxxkupao7i" path="res://assets/sprites/dog.png" id="dog_tex"]
 [ext_resource type="Texture2D" uid="uid://bqj2rv7e2lx0a" path="res://assets/sprites/dog-walk-sheet.png" id="dog_walk_tex"]
 [ext_resource type="Texture2D" uid="uid://wc6t8bq4albj" path="res://assets/sprites/drill.png" id="drill_tex"]
@@ -12,7 +11,6 @@
 [node name="Surface" type="Node2D" unique_id=2143437769]
 script = ExtResource("1")
 dog_walk_texture = ExtResource("dog_walk_tex")
-catalog = ExtResource("catalog")
 
 [node name="Drill" type="Sprite2D" parent="." unique_id=1118353064]
 position = Vector2(640, 350)

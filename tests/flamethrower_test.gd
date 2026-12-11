@@ -4,7 +4,6 @@ extends SceneTree
 
 var _failed := false
 var _gems := 0
-var _items := 0
 
 
 class FakeEnemy:
@@ -30,7 +29,7 @@ func _initialize() -> void:
 	_test_base_flame_spares_dirt()
 	_test_dirt_and_cone()
 	_test_enemies()
-	_test_gems_and_items_not_collected()
+	_test_gems_not_collected()
 	_test_barrier()
 	_test_edge_cases()
 	_test_fuel()
@@ -42,7 +41,6 @@ func _terrain() -> Terrain:
 	var t := Terrain.new()
 	t.profile = TerrainProfile.new()
 	t.gem_chance = 0.0
-	t.upgrade_chance = 0.0
 	root.add_child(t)
 	return t
 
@@ -118,7 +116,7 @@ func _test_enemies() -> void:
 	outside.queue_free()
 
 
-func _test_gems_and_items_not_collected() -> void:
+func _test_gems_not_collected() -> void:
 	var t := _terrain()
 	t.gem_chance = 1.0
 	t.gem_defs = [GemDef.new()] as Array[GemDef]
@@ -132,15 +130,6 @@ func _test_gems_and_items_not_collected() -> void:
 	w.limiter.update(10.0, false)
 	w.update(d, 1.0, true, Vector2.RIGHT)
 	check("flame never damages or collects an exposed gem", _gems == 0 and is_equal_approx(t.gem_fraction(cell), 1.0))
-
-	var t2 := _terrain()
-	t2.upgrade_chance = 1.0
-	var item := UpgradeItemDef.new()
-	t2.upgrade_defs = [item] as Array[UpgradeItemDef]
-	t2.upgrade_collected.connect(func(_def: UpgradeItemDef) -> void: _items += 1)
-	var d2 := _drill(t2, Vector2(16, 208))
-	_weapon().update(d2, 1.0, true, Vector2.RIGHT)
-	check("flame leaves dirt holding an upgrade item alone", t2.is_dirt(Vector2i(1, 6)) and _items == 0)
 
 
 func _test_barrier() -> void:

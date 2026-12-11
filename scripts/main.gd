@@ -8,8 +8,6 @@ const SPAWN := Vector2(Terrain.TILE * 0.5, -12.0)
 
 ## Enemy types that can spawn. Edit in main.tscn.
 @export var enemy_defs: Array[EnemyDef] = []
-## Every upgrade item; those unlocked at the shop can spawn in the ground.
-@export var catalog: ItemCatalog
 @export var spawn_interval := 2.0
 @export var max_enemies := 25
 ## Spawn distance from the player, in pixels (just off screen).
@@ -31,7 +29,6 @@ const SPAWN := Vector2(Terrain.TILE * 0.5, -12.0)
 var _spawn_timer := 0.0
 var _hud: Label
 var _gem_hud: GemCounter
-var _upgrades_hud: Label
 var _results: ResultsScreen
 var _return_prompt: ReturnPrompt
 var _pause_menu: PauseMenu
@@ -46,7 +43,6 @@ var _max_row := 0
 var _kills := 0
 var _gems := {} # display_name -> count
 var _gem_value := 0
-var _upgrades := {} # upgrade item id -> {"name": display_name, "stacks": held this run}
 var _barriers_broken := 0
 var _barrier_money := 0
 
@@ -56,14 +52,7 @@ func _ready() -> void:
 	drill.terrain = terrain
 	_sync_dev_view()
 	DevMode.changed.connect(_sync_dev_view)
-	# Only unlocked upgrade items can be found in the ground.
-	var pool: Array[UpgradeItemDef] = []
-	for def in catalog.items:
-		if Save.is_unlocked(def):
-			pool.append(def)
-	terrain.upgrade_defs = pool
 	_spawn_timer = spawn_cooloff
-	drill.capture_baseline()
 	drill.hp = drill.max_hp
 	drill.position = SPAWN
 	camera.position = drill.position
@@ -71,14 +60,13 @@ func _ready() -> void:
 	terrain.set_view(Rect2(camera.position - get_viewport_rect().size * 0.5, get_viewport_rect().size))
 	drill.died.connect(_on_player_died)
 	var layer := CanvasLayer.new()
-	# One HUD line: HP and depth, the gem counter (its own label so it can pulse), held upgrades.
+	# One HUD line: HP and depth, and the gem counter (its own label so it can pulse).
 	var hud_row := HBoxContainer.new()
 	hud_row.position = Vector2(12, 8)
 	hud_row.add_theme_constant_override("separation", 32)
 	_hud = Label.new()
 	_gem_hud = GemCounter.new()
-	_upgrades_hud = Label.new()
-	for label in [_hud, _gem_hud, _upgrades_hud]:
+	for label in [_hud, _gem_hud]:
 		hud_row.add_child(label)
 	layer.add_child(hud_row)
 	var meter := WeaponMeter.new()
@@ -87,7 +75,6 @@ func _ready() -> void:
 	meter.position = Vector2(12, get_viewport_rect().size.y - 48.0)
 	add_child(layer)
 	terrain.gem_broken.connect(_on_gem_broken)
-	terrain.upgrade_collected.connect(_on_upgrade_collected)
 	terrain.barrier_broken.connect(_on_barrier_broken)
 	var effects := BarrierEffects.new()
 	add_child(effects)
@@ -159,8 +146,9 @@ func _check_chest() -> void:
 		return
 	terrain.open_chest(cell)
 	_chests_opened += 1
-	_chest_offer = ChestOffer.build(drill.secondary, ChestOffer.catalog_secondaries(), _chest_rng)
-	var labels := _chest_offer.labels(drill.secondary)
+	_chest_offer = ChestOffer.build(drill.secondary, ChestOffer.catalog_secondaries(), _chest_rng,
+		drill.available_upgrades(DrillUpgrade.all()))
+	var labels := _chest_offer.labels(drill.secondary, drill)
 	if labels.is_empty():
 		_chest_offer = null
 		return # nothing to offer (no secondaries exist)
@@ -213,14 +201,6 @@ func _on_barrier_broken(_layer: int, payout: int, _at: Vector2) -> void:
 	_gem_value += payout
 
 
-func _on_upgrade_collected(def: UpgradeItemDef) -> void:
-	if not drill.add_upgrade(def, Save.item_level_of(def)):
-		return
-	_upgrades[def.id()] = {"name": def.display_name, "stacks": drill.stacks_of(def)}
-	if drill.stacks_of(def) >= def.max_stacks:
-		terrain.capped_upgrade_ids[def.id()] = true
-
-
 func _on_enemy_killed(_def: EnemyDef, _at: Vector2) -> void:
 	_kills += 1
 
@@ -247,7 +227,7 @@ func _end_run(title: String, died: bool) -> void:
 	var lost := RunSummary.lost_amount(_gem_value, death_loss_fraction) if died else 0
 	Save.bank(_gem_value - lost)
 	var stats := {"deepest": _max_row, "layer": terrain.layer_name(_max_row), "kills": _kills,
-		"gems": _gems, "upgrades": _upgrades, "barriers": _barriers_broken, "barrier_money": _barrier_money}
+		"gems": _gems, "barriers": _barriers_broken, "barrier_money": _barrier_money}
 	_results.show_results(RunSummary.build_text(title, stats, _gem_value, lost, Save.money, died))
 
 
@@ -267,7 +247,5 @@ func _on_retry() -> void:
 func _update_hud() -> void:
 	var row := maxi(terrain.world_to_cell(drill.position).y, 0)
 	_max_row = maxi(_max_row, row)
-	var stacks := "    ".join(_upgrades.values().map(func(u: Dictionary) -> String: return "%s x%d" % [u["name"], u["stacks"]]))
 	_hud.text = "HP %d / %d    Depth %d (%s)" % [maxf(drill.hp, 0.0), drill.max_hp, row, terrain.layer_name(row)]
 	_gem_hud.show_counts(_gems.values().reduce(func(a: int, b: int) -> int: return a + b, 0), _gem_value)
-	_upgrades_hud.text = stacks

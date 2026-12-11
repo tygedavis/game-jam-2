@@ -69,7 +69,6 @@ func _terrain() -> Terrain:
 	var t := Terrain.new()
 	t.profile = TerrainProfile.new()
 	t.gem_chance = 0.0
-	t.upgrade_chance = 0.0
 	root.add_child(t)
 	return t
 

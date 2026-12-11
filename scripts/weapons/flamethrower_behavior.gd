@@ -2,11 +2,8 @@ class_name FlamethrowerBehavior
 extends WeaponBehavior
 ## A short-range cone of fire that hurts enemies continuously while held.
 ## The base flamethrower does not touch dirt. With `burns_dirt` on (the Path of the Volcano upgrade,
-## #12) it also burns dirt through any thickness, up to range. It never collects: gems and cells
-## holding an upgrade item are left for the player to mine, and it cannot burn through an unbroken
-## barrier.
-## TODO(#54): once upgrade items become pickups after their dirt breaks, remove the upgrade-item skip
-## in _burn_dirt() and its test in tests/flamethrower_test.gd.
+## #12) it also burns dirt through any thickness, up to range. It never collects: gems are left for
+## the player to mine, and it cannot burn through an unbroken barrier.
 
 ## How far the flame reaches, in pixels.
 @export var range_px := 96.0
@@ -52,7 +49,7 @@ func _burn_dirt(terrain: Terrain, origin: Vector2, direction: Vector2, half_angl
 	for y in range(min_cell.y, max_cell.y + 1):
 		for x in range(min_cell.x, max_cell.x + 1):
 			var cell := Vector2i(x, y)
-			if not terrain.is_dirt(cell) or terrain.upgrade_at(cell) != null:
+			if not terrain.is_dirt(cell):
 				continue
 			var center := (Vector2(cell) + Vector2(0.5, 0.5)) * Terrain.TILE
 			if not _in_flame(origin, center, direction, half_angle):

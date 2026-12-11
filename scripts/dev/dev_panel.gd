@@ -6,8 +6,8 @@ extends CanvasLayer
 const PerfOverlay := preload("res://scripts/dev/perf_overlay.gd")
 
 ## Controls by key, so tests can drive them: invincible, noclip, infinite_money, spawning_paused,
-## perf_overlay, skip_down, skip_up, kill, item_list, give, weapon_list, equip, upgrade_list,
-## upgrade, status.
+## perf_overlay, skip_down, skip_up, kill, drill_upgrade_list, upgrade_drill, weapon_list, equip,
+## upgrade_list, upgrade, status.
 var controls := {}
 
 ## The performance overlay, shown while DevMode.perf_overlay is on (panel open or not).
@@ -15,6 +15,8 @@ var perf_overlay: Control
 
 ## The weapons listed in weapon_list, in order.
 var _weapons: Array[WeaponDef] = []
+## The drill upgrades listed in drill_upgrade_list, in order.
+var _drill_upgrades: Array[DrillUpgrade] = []
 ## The secondary's paths or upgrades listed in upgrade_list, in order.
 var _upgrades: Array[Resource] = []
 
@@ -54,7 +56,7 @@ func set_open(open: bool) -> void:
 	_open = open
 	_window.visible = open
 	if open:
-		_fill_items()
+		_fill_drill_upgrades()
 		_fill_weapons()
 		_fill_upgrades()
 	_refresh()
@@ -113,13 +115,13 @@ func _build() -> void:
 	_add_button(col, "skip_down", "Skip layer down (breaks the barrier)", func() -> void: DevActions.skip_layer(DevMode.run, 1))
 	_add_button(col, "skip_up", "Skip layer up", func() -> void: DevActions.skip_layer(DevMode.run, -1))
 	_add_button(col, "kill", "Kill all enemies", func() -> void: DevActions.kill_enemies(DevMode.run))
-	var row := HBoxContainer.new()
-	col.add_child(row)
-	var list := OptionButton.new()
-	list.custom_minimum_size = Vector2(260, 0)
-	row.add_child(list)
-	controls["item_list"] = list
-	_add_button(row, "give", "Give 1 stack", _give_selected)
+	var drill_row := HBoxContainer.new()
+	col.add_child(drill_row)
+	var drill_list := OptionButton.new()
+	drill_list.custom_minimum_size = Vector2(260, 0)
+	drill_row.add_child(drill_list)
+	controls["drill_upgrade_list"] = drill_list
+	_add_button(drill_row, "upgrade_drill", "Upgrade drill", _upgrade_drill_selected)
 	var weapon_row := HBoxContainer.new()
 	col.add_child(weapon_row)
 	var weapons := OptionButton.new()
@@ -152,12 +154,25 @@ func _add_button(parent: Node, key: String, text: String, on_pressed: Callable) 
 	controls[key] = b
 
 
-func _give_selected() -> void:
-	var run: Node = DevMode.run
-	var list: OptionButton = controls["item_list"]
-	if run == null or list.selected < 0:
+func _upgrade_drill_selected() -> void:
+	var list: OptionButton = controls["drill_upgrade_list"]
+	if list.selected < 0 or list.selected >= _drill_upgrades.size():
 		return
-	DevActions.give_item(run, run.catalog.items[list.selected])
+	DevActions.upgrade_drill(DevMode.run, _drill_upgrades[list.selected])
+	_fill_drill_upgrades()
+
+
+func _fill_drill_upgrades() -> void:
+	var list: OptionButton = controls["drill_upgrade_list"]
+	var keep := list.selected
+	list.clear()
+	_drill_upgrades = DrillUpgrade.all()
+	var drill: Drill = DevMode.run.drill if DevMode.run != null else null
+	for upgrade in _drill_upgrades:
+		var held := drill.stacks_of_upgrade(upgrade) if drill != null else 0
+		list.add_item("%s (%d/%d)" % [upgrade.display_name, held, upgrade.max_stacks])
+	if keep >= 0 and keep < list.item_count:
+		list.select(keep)
 
 
 func _equip_selected() -> void:
@@ -198,25 +213,15 @@ func _fill_weapons() -> void:
 		list.add_item("%s (%s)" % [def.display_name, "secondary" if def.slot == WeaponDef.SLOT_SECONDARY else "primary"])
 
 
-func _fill_items() -> void:
-	var list: OptionButton = controls["item_list"]
-	list.clear()
-	var run: Node = DevMode.run
-	if run == null or run.catalog == null:
-		return
-	for def in run.catalog.items:
-		list.add_item(def.display_name)
-
-
 ## Syncs the toggles with DevMode, enables the run-only controls only during a run, and shows or
 ## hides the status line and the performance overlay.
 func _refresh() -> void:
 	for key in ["invincible", "noclip", "infinite_money", "spawning_paused", "show_chests", "perf_overlay"]:
 		(controls[key] as CheckButton).set_pressed_no_signal(DevMode.get(key))
 	var in_run := DevMode.run != null
-	for key in ["skip_down", "skip_up", "kill", "give", "equip", "upgrade"]:
+	for key in ["skip_down", "skip_up", "kill", "upgrade_drill", "equip", "upgrade"]:
 		(controls[key] as Button).disabled = not in_run
-	(controls["item_list"] as OptionButton).disabled = not in_run
+	(controls["drill_upgrade_list"] as OptionButton).disabled = not in_run
 	(controls["weapon_list"] as OptionButton).disabled = not in_run
 	(controls["upgrade_list"] as OptionButton).disabled = not in_run
 	var status: Label = controls["status"]

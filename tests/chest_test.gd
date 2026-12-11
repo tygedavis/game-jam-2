@@ -17,9 +17,9 @@ func _initialize() -> void:
 	_test_generation()
 	_test_exposing_and_opening()
 	_test_first_chest_offers_secondaries()
-	_test_upgrades_first_then_upgrade_or_replace()
-	_test_no_paths_offers_replace()
-	_test_replace_and_keep()
+	_test_mixed_offer()
+	_test_no_paths_offers_only_secondaries()
+	_test_apply_picks()
 	_test_switch_from_a_chest()
 	await _test_in_a_run()
 	quit(1 if _failed else 0)
@@ -119,55 +119,69 @@ func _test_first_chest_offers_secondaries() -> void:
 	d.free()
 
 
-func _test_upgrades_first_then_upgrade_or_replace() -> void:
+## With a secondary, every chest draws 3 options at random from its upgrades and the other
+## secondaries; an upgrade may or may not be among them (Tyge, 2026-12-11).
+func _test_mixed_offer() -> void:
 	var d := _drill()
 	var flame: WeaponDef = load("res://data/weapons/flamethrower.tres")
 	d.equip(flame)
+	d.secondary.apply(flame.upgrade_paths[1]) # Volcano: 1 pool upgrade + switch to Dragon
 	var secondaries := ChestOffer.catalog_secondaries()
-	var first := ChestOffer.build(d.secondary, secondaries, _rng(1))
-	check("first chest with a secondary upgrades it", first.kind == ChestOffer.KIND_UPGRADE)
-	check("the first upgrade is the path choice", first.options.size() == 2 and first.options[0] is UpgradePath)
-	check("choosing a path applies it", first.apply(d, 0) and d.secondary.path == flame.upgrade_paths[0])
-	var second := ChestOffer.build(d.secondary, secondaries, _rng(2))
-	check("second chest is also an upgrade, drawn from the path's pool", second.kind == ChestOffer.KIND_UPGRADE \
-		and d.secondary.path.pool.has(second.options[0]))
-	check("it also offers switching to the other path", second.options.size() == 2 and second.options[1] == flame.upgrade_paths[1] \
-		and second.labels(d.secondary)[1].begins_with("Switch to"))
-	second.apply(d, 0)
-	check("chest upgrades are counted", d.secondary.chest_upgrades == 2)
-	var kinds := {}
-	for s in 40:
-		kinds[ChestOffer.roll_kind(d.secondary, _rng(s))] = true
-	check("after that a chest can offer an upgrade or a replace", kinds.has(ChestOffer.KIND_UPGRADE) and kinds.has(ChestOffer.KIND_REPLACE) \
-		and not kinds.has(ChestOffer.KIND_SECONDARY))
+	var candidates := d.secondary.upgrade_candidates()
+	check("upgrade candidates are the path's pool plus the other path", candidates.size() == 2 \
+		and candidates.has(flame.upgrade_paths[0]) and flame.upgrade_paths[1].pool.has(candidates[0]))
+	var with_upgrade := 0
+	var without_upgrade := 0
+	for seed_value in 60:
+		var offer := ChestOffer.build(d.secondary, secondaries, _rng(seed_value))
+		if offer.kind != ChestOffer.KIND_MIXED or offer.options.size() != 3 or offer.options.has(flame):
+			check("every chest offers 3 options, never the equipped weapon (seed %d)" % seed_value, false)
+			break
+		var unique := {}
+		for o in offer.options:
+			unique[o] = true
+		if unique.size() != 3:
+			check("offered options are all different (seed %d)" % seed_value, false)
+			break
+		if offer.options.any(func(o: Resource) -> bool: return not o is WeaponDef):
+			with_upgrade += 1
+		else:
+			without_upgrade += 1
+	check("some chests include an upgrade", with_upgrade > 0)
+	check("some chests offer no upgrade at all", without_upgrade > 0)
+	var labels := ChestOffer.build(d.secondary, secondaries, _rng(1)).labels(d.secondary)
+	check("a Keep option is always last", labels.size() == 4 and labels[-1].begins_with("Keep"))
+	var first := ChestOffer.new()
+	first.kind = ChestOffer.KIND_MIXED
+	d.equip(flame)
+	first.options = d.secondary.upgrade_candidates()
+	check("before a path is chosen, the candidates are the paths", first.options == Array(flame.upgrade_paths, TYPE_OBJECT, "Resource", null))
 	d.free()
 
 
-func _test_no_paths_offers_replace() -> void:
+func _test_no_paths_offers_only_secondaries() -> void:
 	var d := _drill()
 	d.equip(load("res://data/weapons/bomb.tres"))
 	var offer := ChestOffer.build(d.secondary, ChestOffer.catalog_secondaries(), _rng(3))
-	check("a secondary with nothing to upgrade gets the replace offer", offer.kind == ChestOffer.KIND_REPLACE)
-	check("the replace offer leaves out the equipped weapon", not offer.options.has(d.secondary.def) and not offer.options.is_empty())
-	var labels := offer.labels(d.secondary)
-	check("the replace offer has a Keep option last", labels.size() == offer.options.size() + 1 and labels[-1].begins_with("Keep"))
+	check("a secondary with no paths gets only other secondaries", offer.options.all(func(o: Resource) -> bool: return o is WeaponDef) \
+		and not offer.options.has(d.secondary.def) and not offer.options.is_empty())
+	check("replace options say what they replace", offer.labels(d.secondary)[0].begins_with("Replace with"))
 	d.free()
 
 
-func _test_replace_and_keep() -> void:
+func _test_apply_picks() -> void:
 	var d := _drill()
 	var flame: WeaponDef = load("res://data/weapons/flamethrower.tres")
 	d.equip(flame)
-	d.secondary.apply(flame.upgrade_paths[1])
-	d.secondary.chest_upgrades = ChestOffer.UPGRADE_CHESTS_FIRST
 	var offer := ChestOffer.new()
-	offer.kind = ChestOffer.KIND_REPLACE
-	offer.options = [load("res://data/weapons/bomb.tres")] as Array[Resource]
+	offer.kind = ChestOffer.KIND_MIXED
+	offer.options = [flame.upgrade_paths[1], load("res://data/weapons/bomb.tres")] as Array[Resource]
 	var before := d.secondary
-	check("Keep changes nothing", not offer.apply(d, 1) and d.secondary == before and d.secondary.path != null)
-	check("replace equips the new secondary", offer.apply(d, 0) and d.secondary.def.id() == "bomb")
+	check("Keep changes nothing", not offer.apply(d, 2) and d.secondary == before and d.secondary.path == null)
+	check("picking a path applies it", offer.apply(d, 0) and d.secondary.path == flame.upgrade_paths[1])
+	check("replace equips the new secondary", offer.apply(d, 1) and d.secondary.def.id() == "bomb")
 	d.equip(flame)
-	check("the old secondary's upgrades are gone", d.secondary.path == null and d.secondary.chest_upgrades == 0)
+	check("the old secondary's upgrades are gone", d.secondary.path == null)
 	d.free()
 
 
@@ -179,8 +193,10 @@ func _test_switch_from_a_chest() -> void:
 	d.secondary.apply(dragon)
 	d.secondary.apply(dragon.pool[0])
 	var offer := ChestOffer.new()
-	offer.kind = ChestOffer.KIND_UPGRADE
+	offer.kind = ChestOffer.KIND_MIXED
 	offer.options = [dragon.pool[0], flame.upgrade_paths[1]] as Array[Resource]
+	check("switch options say they start over", offer.labels(d.secondary)[1].contains("switch to") \
+		and offer.labels(d.secondary)[1].contains("level 1"))
 	check("picking the switch moves to the other path", offer.apply(d, 1) and d.secondary.path == flame.upgrade_paths[1])
 	check("the switched-to path starts at level 1", d.secondary.taken.size() == 1 and d.secondary.stacks_of(dragon.pool[0]) == 0)
 	d.free()

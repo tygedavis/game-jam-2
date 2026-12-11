@@ -15,8 +15,6 @@ var path: UpgradePath
 ## Upgrades taken on the current path (the entering one included), in order, with repeats for
 ## stacks.
 var taken: Array[WeaponUpgrade] = []
-## Chests that gave this weapon an upgrade so far this run (the chest rule, #60, counts them).
-var chest_upgrades := 0
 
 
 static func create(weapon_def: WeaponDef) -> Weapon:
@@ -76,6 +74,21 @@ func is_maxed() -> bool:
 	if not has_upgrades():
 		return true
 	return path != null and available_upgrades().is_empty() and other_paths().is_empty()
+
+
+## Every upgrade that could be offered now, for chests to draw from (#60): every path before one
+## is chosen; after that every uncapped pick from the current path's pool and every other path to
+## switch to. Empty when maxed.
+func upgrade_candidates() -> Array[Resource]:
+	var out: Array[Resource] = []
+	if not has_upgrades():
+		return out
+	if path == null:
+		out.assign(def.upgrade_paths)
+		return out
+	out.append_array(available_upgrades())
+	out.append_array(other_paths())
+	return out
 
 
 ## The next upgrade offer. Before a path is chosen it is the path choice (every path, in order).

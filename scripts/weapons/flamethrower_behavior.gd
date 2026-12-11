@@ -34,6 +34,7 @@ func fire(drill: Drill, _weapon: Weapon, aim: Vector2, delta: float) -> void:
 	var terrain := drill.terrain
 	var half_angle := deg_to_rad(cone_half_angle_degrees)
 	var origin := drill.position
+	FlameEffect.on(drill).show_flame(direction, range_px, cone_half_angle_degrees, enemy_damage_per_second, burns_dirt)
 	if burns_dirt:
 		_burn_dirt(terrain, origin, direction, half_angle, delta)
 	for node in drill.get_tree().get_nodes_in_group("enemies"):

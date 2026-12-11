@@ -76,6 +76,21 @@ func is_maxed() -> bool:
 	return path != null and available_upgrades().is_empty() and other_paths().is_empty()
 
 
+## Every upgrade that could be offered now, for chests to draw from (#60): every path before one
+## is chosen; after that every uncapped pick from the current path's pool and every other path to
+## switch to. Empty when maxed.
+func upgrade_candidates() -> Array[Resource]:
+	var out: Array[Resource] = []
+	if not has_upgrades():
+		return out
+	if path == null:
+		out.assign(def.upgrade_paths)
+		return out
+	out.append_array(available_upgrades())
+	out.append_array(other_paths())
+	return out
+
+
 ## The next upgrade offer. Before a path is chosen it is the path choice (every path, in order).
 ## After that it is up to `count` different upgrades drawn at random from the current path's pool
 ## (skipping capped ones), followed by every other path to switch to. Empty when maxed.

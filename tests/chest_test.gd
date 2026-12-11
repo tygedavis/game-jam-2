@@ -246,6 +246,9 @@ func _test_drill_upgrade_offers() -> void:
 
 func _test_in_a_run() -> void:
 	paused = false
+	var save = root.get_node("Save")
+	var old_unlocked: Array = save.unlocked
+	save.unlocked = [] # nothing bought: only the starter can be offered (#61)
 	var main: Node = load("res://scenes/main.tscn").instantiate()
 	root.add_child(main)
 	await process_frame
@@ -262,7 +265,9 @@ func _test_in_a_run() -> void:
 	var options: Array[Resource] = main._chest_offer.options
 	var weapon_at := options.find_custom(func(o: Resource) -> bool: return o is WeaponDef)
 	check("run: no secondary yet, so it offers secondaries (and maybe a drill upgrade)", weapon_at >= 0
-		and options.all(func(o: Resource) -> bool: return o is WeaponDef or o is DrillUpgrade) and menu.buttons.size() >= 2)
+		and options.all(func(o: Resource) -> bool: return o is WeaponDef or o is DrillUpgrade) and menu.buttons.size() == options.size())
+	check("run: nothing bought, so only the starter is offered", options.size() == 1
+		and options[0] == load("res://data/weapons/flamethrower.tres"))
 	check("run: the chest is marked opened", not t.chest_exposed(cell))
 	menu.buttons[weapon_at].pressed.emit()
 	check("run: picking equips a secondary and resumes", main.drill.secondary != null and not paused and not menu.is_open())
@@ -274,3 +279,4 @@ func _test_in_a_run() -> void:
 	check("run: and hides them again", not t.reveal_buried_chests)
 	main.queue_free()
 	await process_frame
+	save.unlocked = old_unlocked

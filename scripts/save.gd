@@ -1,17 +1,19 @@
 extends Node
-## Autoload "Save": the persistent wallet (user://save.json).
-## Older saves also hold "unlocked" and "item_levels" for the removed drill upgrade items (#124).
-## Loading ignores them and the next save drops them; the money is kept.
+## Autoload "Save": the persistent wallet and what was bought at the shop (user://save.json).
+## `unlocked` holds ShopCatalog keys ("weapon/<id>", "drill/<id>", #61). Older saves hold bare ids
+## of the removed drill upgrade items (#124) in "unlocked", and "item_levels": loading drops those,
+## and the money is kept.
 
 var path := "user://save.json"
 
 var money := 0
+var unlocked: Array = [] # ShopCatalog.key() of everything bought at the shop
 
 ## Loaded money is clamped to 0..MAX_MONEY so a hand-edited or corrupt file can't break the wallet.
 const MAX_MONEY := 1_000_000_000_000
 
 ## Dev mode "infinite money": a throwaway session. While on, nothing is written to disk, and
-## leaving restores the real wallet.
+## leaving restores the real wallet and unlocks.
 const SANDBOX_MONEY := 999999999
 var sandbox := false
 var _real := {}
@@ -19,6 +21,25 @@ var _real := {}
 
 func _ready() -> void:
 	load_game()
+
+
+## True if chests may offer it: bought at the shop, or a starter.
+func is_unlocked(r: Resource) -> bool:
+	return ShopCatalog.starts_unlocked(r) or unlocked.has(ShopCatalog.key(r))
+
+
+func can_unlock(r: Resource) -> bool:
+	return ShopCatalog.key(r) != "" and not is_unlocked(r) and money >= ShopCatalog.cost(r)
+
+
+## Buys it: pays its price and saves. Returns false (and changes nothing) if it can't.
+func unlock(r: Resource) -> bool:
+	if not can_unlock(r):
+		return false
+	money -= ShopCatalog.cost(r)
+	unlocked.append(ShopCatalog.key(r))
+	save_game()
+	return true
 
 
 func bank(amount: int) -> void:
@@ -30,7 +51,7 @@ func bank(amount: int) -> void:
 func enter_sandbox() -> void:
 	if sandbox:
 		return
-	_real = {"money": money}
+	_real = {"money": money, "unlocked": unlocked.duplicate()}
 	sandbox = true
 	money = SANDBOX_MONEY
 
@@ -40,6 +61,7 @@ func exit_sandbox() -> void:
 	if not sandbox:
 		return
 	money = _real["money"]
+	unlocked = _real["unlocked"]
 	_real = {}
 	sandbox = false
 
@@ -55,7 +77,7 @@ func save_game() -> bool:
 	if f == null:
 		push_error("Save: could not open %s for writing (error %d)" % [tmp, FileAccess.get_open_error()])
 		return false
-	f.store_string(JSON.stringify({"money": money}))
+	f.store_string(JSON.stringify({"money": money, "unlocked": unlocked}))
 	f.flush()
 	var write_err := f.get_error()
 	f.close()
@@ -72,7 +94,8 @@ func save_game() -> bool:
 
 ## Loads the save, validating every field (issue #28). A file that isn't a JSON object is moved to
 ## <path>.bad with a warning, so the next save can't overwrite whatever is recoverable in it.
-## Money of the wrong type falls back to 0 and is clamped to a sane range; other keys are ignored.
+## Money of the wrong type falls back to 0 and is clamped to a sane range. Only "kind/id" strings
+## are kept from unlocked (old bare item ids are dropped); other keys are ignored.
 func load_game() -> void:
 	if not FileAccess.file_exists(path):
 		return
@@ -81,6 +104,12 @@ func load_game() -> void:
 		_quarantine()
 		return
 	money = clampi(_num(data.get("money", 0)), 0, MAX_MONEY)
+	unlocked = []
+	var raw = data.get("unlocked", [])
+	if raw is Array:
+		for k in raw:
+			if k is String and k.contains("/") and not unlocked.has(k):
+				unlocked.append(k)
 
 
 ## A JSON number as an int; anything else (string, array, null...) is 0.

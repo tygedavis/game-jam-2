@@ -2,6 +2,7 @@ extends SceneTree
 ## Headless tests for saves made before the drill upgrade items were removed (#124). Those saves
 ## hold "unlocked" and "item_levels" for Sharp Tip, Turbo Tread and Fast Gears. They must load
 ## without errors, keep their money, and lose the item data on the next save.
+## (Shop unlocks since #61 use "kind/id" keys, so old bare item ids never count.)
 ## Run: godot --headless --path . --script tests/old_item_save_test.gd
 
 const TEST_PATH := "user://old_item_save_test.json"
@@ -49,11 +50,11 @@ func _test_old_save_loads() -> void:
 	s.load_game()
 	check("old save: money kept", s.money == 145)
 	check("old save: not quarantined", not FileAccess.file_exists(TEST_PATH + ".bad"))
-	check("old save: Save no longer has item fields", s.get("unlocked") == null and s.get("item_levels") == null)
+	check("old save: bare item ids are dropped from unlocked", s.unlocked.is_empty() and s.get("item_levels") == null)
 	s.bank(5)
 	var data = JSON.parse_string(FileAccess.get_file_as_string(TEST_PATH))
 	check("next save: money written", data is Dictionary and int(data["money"]) == 150)
-	check("next save: item data dropped", data is Dictionary and not data.has("unlocked") and not data.has("item_levels"))
+	check("next save: item data dropped", data is Dictionary and data.get("unlocked") == [] and not data.has("item_levels"))
 	var s2 = _save()
 	s2.load_game()
 	check("round-trip money", s2.money == 150)

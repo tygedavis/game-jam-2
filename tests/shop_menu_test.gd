@@ -1,6 +1,5 @@
 extends SceneTree
-## Headless tests for the owner's shop screen. It sells nothing since the drill upgrade items were
-## removed (#124).
+## Headless tests for the owner's shop screen (#61): it lists unlocks for chests and buys them.
 ## Run: godot --headless --path . --script tests/shop_menu_test.gd
 
 var _failed := false
@@ -19,6 +18,8 @@ func _init() -> void:
 	_shop_script = load("res://scripts/shop_menu.gd")
 	_test_scene_wiring()
 	_test_menu_open_close()
+	_test_row_text()
+	_test_buying()
 	quit(1 if _failed else 0)
 
 
@@ -52,7 +53,7 @@ func _test_menu_open_close() -> void:
 	menu.closed.connect(func(): closed_count[0] += 1)
 	menu.open()
 	check("opens", menu.visible)
-	check("shows Nothing for sale", _nothing_label(menu))
+	check("one row per thing for sale", menu._box.get_child_count() == ShopCatalog.for_sale().size() and not _nothing_label(menu))
 	check("title shows the wallet", menu._title.text.contains("Money:"))
 	menu._input(_space_event())
 	check("Space hides the menu", not menu.visible)
@@ -61,3 +62,40 @@ func _test_menu_open_close() -> void:
 	menu.close()
 	check("close hides", not menu.visible)
 	menu.free()
+
+
+func _test_row_text() -> void:
+	var bomb: WeaponDef = load("res://data/weapons/bomb.tres")
+	var locked: String = _shop_script.row_text(bomb, false)
+	check("row names the kind and the weapon", locked.begins_with("Weapon: Bomb"))
+	check("locked row shows the price", locked.contains("Cost %d" % bomb.unlock_cost))
+	var owned: String = _shop_script.row_text(bomb, true)
+	check("owned row says Owned, no price", owned.contains("Owned") and not owned.contains("Cost"))
+	var dig: String = _shop_script.row_text(load("res://data/drill_upgrades/dig_power.tres"), false)
+	check("drill upgrade row", dig.begins_with("Drill: Harder Bit"))
+
+
+## Buying through the real Save autoload; its state and file are put back afterwards.
+func _test_buying() -> void:
+	var save = root.get_node("Save")
+	var had_file := FileAccess.file_exists(save.path)
+	var saved_text := FileAccess.get_file_as_string(save.path) if had_file else ""
+	var old := {"money": save.money, "unlocked": save.unlocked.duplicate()}
+	save.money = 0
+	save.unlocked = []
+	var menu = _shop_script.new()
+	root.add_child(menu)
+	menu.open()
+	var first: Resource = menu._items[0]
+	check("rows are disabled without money", menu._box.get_children().all(func(b: Button) -> bool: return b.disabled))
+	save.money = ShopCatalog.cost(first)
+	menu._buy(0)
+	check("clicking a row buys it", save.is_unlocked(first) and save.money == 0)
+	menu.free()
+	save.money = old["money"]
+	save.unlocked = old["unlocked"]
+	if had_file:
+		var f := FileAccess.open(save.path, FileAccess.WRITE)
+		f.store_string(saved_text)
+	elif FileAccess.file_exists(save.path):
+		DirAccess.remove_absolute(ProjectSettings.globalize_path(save.path))

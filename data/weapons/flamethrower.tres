@@ -108,6 +108,7 @@ script = ExtResource("1")
 display_name = "Flamethrower"
 description = "Short-range cone of fire that scorches enemies. Runs on a fuel timer."
 slot = 1
+unlocked_from_start = true
 behavior = SubResource("Behavior")
 limiter = SubResource("Limiter")
 upgrade_paths = Array[ExtResource("4")]([SubResource("Dragon"), SubResource("Volcano")])

@@ -54,7 +54,7 @@ func _test_entering_and_pool() -> void:
 	var only_a := true
 	for i in 20:
 		for pick in w.next_offer(rng, 2):
-			only_a = only_a and (pool_a.has(pick) or pick == def.upgrade_paths[1])
+			only_a = only_a and ((pick is WeaponUpgrade and pool_a.has(pick)) or pick == def.upgrade_paths[1])
 	check("offers come only from the current path's pool, plus the other path", only_a)
 	var two := w.next_offer(rng, 2)
 	check("a multi-pick offer has different upgrades, then the switch", two.size() == 3 and two[0] != two[1] \

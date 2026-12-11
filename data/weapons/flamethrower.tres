@@ -9,41 +9,24 @@
 
 [sub_resource type="Resource" id="Behavior"]
 script = ExtResource("2")
-range_px = 96.0
-cone_half_angle_degrees = 25.0
-burns_dirt = false
-dirt_damage_per_second = 60.0
-enemy_damage_per_second = 30.0
-ignites = false
-ignite_damage_per_second = 10.0
-ignite_seconds = 3.0
 
 [sub_resource type="Resource" id="Limiter"]
 script = ExtResource("3")
-capacity = 2.0
-drain_per_second = 1.0
-recharge_per_second = 0.5
-resume_fraction = 0.25
 
 [sub_resource type="Resource" id="DragonEnterDamage"]
 script = ExtResource("6")
-target = 0
 property = "enemy_damage_per_second"
-operation = 0
 value = 0.05
 
 [sub_resource type="Resource" id="DragonEnter"]
 script = ExtResource("5")
 display_name = "Path of the Dragon"
 description = "+5% flame damage to enemies."
-max_stacks = 1
 changes = Array[ExtResource("6")]([SubResource("DragonEnterDamage")])
 
 [sub_resource type="Resource" id="DragonRangeChange"]
 script = ExtResource("6")
-target = 0
 property = "range_px"
-operation = 0
 value = 0.1
 
 [sub_resource type="Resource" id="DragonRange"]
@@ -55,9 +38,7 @@ changes = Array[ExtResource("6")]([SubResource("DragonRangeChange")])
 
 [sub_resource type="Resource" id="DragonDamageChange"]
 script = ExtResource("6")
-target = 0
 property = "enemy_damage_per_second"
-operation = 0
 value = 0.05
 
 [sub_resource type="Resource" id="DragonDamage"]
@@ -69,7 +50,6 @@ changes = Array[ExtResource("6")]([SubResource("DragonDamageChange")])
 
 [sub_resource type="Resource" id="IgniteChange"]
 script = ExtResource("6")
-target = 0
 property = "ignites"
 operation = 2
 value = 1.0
@@ -78,7 +58,6 @@ value = 1.0
 script = ExtResource("5")
 display_name = "Ignite"
 description = "Enemies the flame touches keep burning and take damage over time."
-max_stacks = 1
 changes = Array[ExtResource("6")]([SubResource("IgniteChange")])
 
 [sub_resource type="Resource" id="Dragon"]
@@ -90,30 +69,24 @@ pool = Array[ExtResource("5")]([SubResource("DragonRange"), SubResource("DragonD
 
 [sub_resource type="Resource" id="VolcanoEnterDirt"]
 script = ExtResource("6")
-target = 0
 property = "burns_dirt"
 operation = 2
 value = 1.0
 
 [sub_resource type="Resource" id="VolcanoEnterDamage"]
 script = ExtResource("6")
-target = 0
 property = "enemy_damage_per_second"
-operation = 0
 value = -0.25
 
 [sub_resource type="Resource" id="VolcanoEnter"]
 script = ExtResource("5")
 display_name = "Path of the Volcano"
 description = "The flame burns dirt, but does 25% less damage to enemies."
-max_stacks = 1
 changes = Array[ExtResource("6")]([SubResource("VolcanoEnterDirt"), SubResource("VolcanoEnterDamage")])
 
 [sub_resource type="Resource" id="VolcanoConeChange"]
 script = ExtResource("6")
-target = 0
 property = "cone_half_angle_degrees"
-operation = 0
 value = 0.05
 
 [sub_resource type="Resource" id="VolcanoCone"]

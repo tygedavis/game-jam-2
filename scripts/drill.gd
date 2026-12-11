@@ -4,7 +4,8 @@ extends Node2D
 ## Digging is automatic: whenever dirt or a gem touches the drill's leading edge, it damages that
 ## dirt continuously. Attacks come from weapons: a primary (left click) and an optional secondary
 ## (right click), both aimed at the mouse. See scripts/weapons/.
-## Dig power is derived from the primary's attack stats, so attack upgrades also speed up digging.
+## Dig power is derived from the drill's own attack stats below (damage / interval). Nothing changes
+## them during a run: the drill upgrade items were removed (#124), and weapon upgrades only change weapons.
 
 @export var speed := 180.0
 ## Seconds between attacks.
@@ -28,12 +29,8 @@ var _half := Vector2(12, 12)
 ## The weapons in the two slots. The primary is the default weapon; the secondary starts empty.
 var primary: Weapon
 var secondary: Weapon
-## Stats before any upgrade item, and the items found this run (id -> {def, stacks, level}).
-var _baseline := {}
-var _items := {}
 
 const DEFAULT_PRIMARY := preload("res://data/weapons/basic_gun.tres")
-const BUFFED_PROPERTIES := ["attack_damage", "attack_interval", "speed"]
 ## World y of the ground line (top of row 0). The drill can drive along it but never rise above it.
 const GROUND_Y := 0.0
 
@@ -75,48 +72,6 @@ func take_damage(amount: float) -> void:
 	_invuln = hit_cooldown
 	if hp <= 0.0:
 		died.emit()
-
-
-## Records the current stats as the baseline that item buffs apply to. Call once at run start,
-## before any item stacks are added.
-func capture_baseline() -> void:
-	for p in BUFFED_PROPERTIES:
-		_baseline[p] = get(p)
-
-
-## Adds one stack of an upgrade item for this run. Returns false (and changes nothing) at the cap.
-## `shop_level` is the item's persistent shop level, which sets how strong each stack is.
-func add_upgrade(def: UpgradeItemDef, shop_level: int) -> bool:
-	if _baseline.is_empty():
-		capture_baseline()
-	var entry: Dictionary = _items.get(def.id(), {"def": def, "stacks": 0, "level": shop_level})
-	if entry["stacks"] >= def.max_stacks:
-		return false
-	entry["stacks"] += 1
-	_items[def.id()] = entry
-	_apply_buffs()
-	return true
-
-
-func stacks_of(def: UpgradeItemDef) -> int:
-	return _items.get(def.id(), {"stacks": 0})["stacks"]
-
-
-## Sum of all stack buffs for one stat, as a fraction (0.1 = +10%).
-func total_buff(property: String) -> float:
-	var total := 0.0
-	for entry in _items.values():
-		var def: UpgradeItemDef = entry["def"]
-		if def.property == property:
-			total += entry["stacks"] * def.buff_at_level(entry["level"])
-	return total
-
-
-func _apply_buffs() -> void:
-	for p in BUFFED_PROPERTIES:
-		var factor := 1.0 + total_buff(p)
-		# A positive attack_interval buff means faster attacks, so it divides.
-		set(p, _baseline[p] / factor if p == "attack_interval" else _baseline[p] * factor)
 
 
 func _physics_process(delta: float) -> void:
@@ -215,7 +170,7 @@ func _blocked(center: Vector2) -> bool:
 
 
 ## True if moving from the current position to `center` would touch an unbroken barrier. Checks the
-## whole path, so a step larger than the wall's thickness (speed upgrades, hitches) can't skip it.
+## whole path, so a step larger than the wall's thickness (frame hitches) can't skip it.
 func _crosses_barrier(center: Vector2) -> bool:
 	return terrain.barrier_layer_in_rect(rect().merge(Rect2(center - _half, _half * 2.0))) >= 1
 

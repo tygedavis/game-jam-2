@@ -4,7 +4,7 @@ extends WeaponBehavior
 ## path (A) takes damage and is slowed. If another enemy (B) is within `chain_range_px` of A, an
 ## animated arc jumps A to B; then from B to a C within range of B, and so on, up to `max_chains`
 ## jumps (A to D for the base weapon). Each jump picks at random among the enemies in range and
-## never returns to one already hit. It ignores dirt, gems, upgrade items and barriers entirely.
+## never returns to one already hit. It ignores dirt, gems and barriers entirely.
 
 ## How far the bolt travels from the drill, in pixels.
 @export var range_px := 160.0

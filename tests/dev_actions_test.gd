@@ -31,7 +31,6 @@ func _init() -> void:
 	await test_skip_down_from_layer_one()
 	await test_skip_up()
 	await test_skip_up_at_surface()
-	await test_give_item()
 	await test_equip_weapon()
 	await test_upgrade_secondary()
 	await test_kill_enemies()
@@ -138,19 +137,6 @@ func test_skip_up_at_surface() -> void:
 	var before: Vector2 = main.drill.position
 	_check("skip up at the surface does nothing", not DevActions.skip_layer(main, -1))
 	_check("skip up at the surface: drill stays put", main.drill.position == before)
-	await _finish(main)
-
-
-func test_give_item() -> void:
-	var main := await _main()
-	var def: UpgradeItemDef = main.catalog.items[0]
-	_check("give: first stack accepted", DevActions.give_item(main, def))
-	_check("give: drill holds one stack", main.drill.stacks_of(def) == 1)
-	_check("give: the run's own bookkeeping saw it", main._upgrades.has(def.id()))
-	for i in def.max_stacks - 1:
-		DevActions.give_item(main, def)
-	_check("give: stops at the stack cap", not DevActions.give_item(main, def) \
-		and main.drill.stacks_of(def) == def.max_stacks)
 	await _finish(main)
 
 

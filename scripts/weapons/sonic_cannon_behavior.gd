@@ -2,7 +2,7 @@ class_name SonicCannonBehavior
 extends WeaponBehavior
 ## Sonic cannon (#110): one pulse of sound around the drill that knocks every enemy in range
 ## directly away from it. Crowd control only: no damage for now (Notion: subject to change). It
-## ignores dirt, gems, upgrade items and barriers.
+## ignores dirt, gems and barriers.
 
 ## Pulse radius around the drill, in pixels (measured to the nearest point of each enemy).
 @export var radius_px := 80.0

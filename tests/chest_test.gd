@@ -29,7 +29,6 @@ func _terrain(seed_value: int, chance := 0.01) -> Terrain:
 	var t := Terrain.new()
 	t.profile = TerrainProfile.new()
 	t.gem_chance = 0.0
-	t.upgrade_chance = 0.0
 	t.chest_chance = chance
 	root.add_child(t)
 	t._seed = seed_value
@@ -209,7 +208,6 @@ func _test_in_a_run() -> void:
 	await process_frame
 	var t: Terrain = main.terrain
 	t.gem_chance = 0.0
-	t.upgrade_chance = 0.0
 	t.chest_chance = 1.0 # every tile holds a chest
 	t.carve(Rect2i(0, 5, 1, 3))
 	var cell := Vector2i(0, 6)

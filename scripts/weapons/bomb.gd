@@ -54,8 +54,7 @@ func _blast_dirt() -> void:
 	for y in range(min_cell.y, max_cell.y + 1):
 		for x in range(min_cell.x, max_cell.x + 1):
 			var cell := Vector2i(x, y)
-			# TODO(#54): drop the upgrade-item skip once items become pickups after their dirt breaks.
-			if not terrain.is_dirt(cell) or terrain.upgrade_at(cell) != null:
+			if not terrain.is_dirt(cell):
 				continue
 			var center := (Vector2(cell) + Vector2(0.5, 0.5)) * Terrain.TILE
 			if position.distance_to(center) > radius:

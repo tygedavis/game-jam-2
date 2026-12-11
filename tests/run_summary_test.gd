@@ -21,12 +21,12 @@ func _check(name: String, ok: bool) -> void:
 
 func _stats() -> Dictionary:
 	return {"deepest": 12, "layer": "Clay", "kills": 5,
-		"gems": {"Ruby": 2}, "upgrades": {"dmg": {"name": "Damage", "stacks": 3}},
+		"gems": {"Ruby": 2},
 		"barriers": 1, "barrier_money": 80}
 
 
 func _empty_stats() -> Dictionary:
-	return {"deepest": 0, "layer": "Topsoil", "kills": 0, "gems": {}, "upgrades": {},
+	return {"deepest": 0, "layer": "Topsoil", "kills": 0, "gems": {},
 		"barriers": 0, "barrier_money": 0}
 
 
@@ -70,8 +70,9 @@ func test_voluntary_text() -> void:
 
 func test_sections_and_empty_lists() -> void:
 	var text := RunSummary.build_text("T", _stats(), 10, 0, 10, false)
-	for section in ["Deepest:", "Enemies killed:", "Gems found:", "Upgrades found:", "Barriers broken:"]:
+	for section in ["Deepest:", "Enemies killed:", "Gems found:", "Barriers broken:"]:
 		_check("text has section " + section, text.contains(section))
-	_check("text lists gems and upgrades", text.contains("Ruby x2") and text.contains("Damage x3"))
+	_check("no Upgrades section (drill upgrade items removed, #124)", not text.contains("Upgrades found:"))
+	_check("text lists gems", text.contains("Ruby x2"))
 	var empty := RunSummary.build_text("T", _empty_stats(), 0, 0, 0, true)
-	_check("empty gems and upgrades show (none)", empty.count("(none)") == 2)
+	_check("empty gems show (none)", empty.count("(none)") == 1)

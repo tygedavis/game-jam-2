@@ -30,16 +30,6 @@ static func skip_layer(run: Node, direction: int) -> bool:
 	return true
 
 
-## Gives one stack of an upgrade item, the same way picking it up from the ground does (so the
-## run's HUD and caps stay right). Returns false at the stack cap.
-static func give_item(run: Node, def: UpgradeItemDef) -> bool:
-	if not is_instance_valid(run):
-		return false
-	var before: int = run.drill.stacks_of(def)
-	run.terrain.upgrade_collected.emit(def)
-	return run.drill.stacks_of(def) > before
-
-
 ## Equips a weapon on the run's drill, in the slot its def names. Returns false if there is no run.
 static func equip_weapon(run: Node, def: WeaponDef) -> bool:
 	if not is_instance_valid(run):

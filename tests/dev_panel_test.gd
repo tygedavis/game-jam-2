@@ -127,8 +127,8 @@ func test_perf_overlay() -> void:
 
 func test_run_only_controls_without_a_run() -> void:
 	_panel.set_open(true)
-	_check("no run: skip, give and kill are disabled", _panel.controls["skip_down"].disabled
-		and _panel.controls["skip_up"].disabled and _panel.controls["give"].disabled
+	_check("no run: skip and kill are disabled", _panel.controls["skip_down"].disabled
+		and _panel.controls["skip_up"].disabled
 		and _panel.controls["kill"].disabled and _panel.controls["upgrade"].disabled)
 	_panel.set_open(false)
 
@@ -139,14 +139,11 @@ func test_run_controls_with_a_run() -> void:
 	await process_frame
 	_panel.set_open(true)
 	_check("run: controls enabled", not _panel.controls["skip_down"].disabled
-		and not _panel.controls["give"].disabled and not _panel.controls["upgrade"].disabled)
+		and not _panel.controls["upgrade"].disabled)
 	_panel.controls["skip_down"].pressed.emit()
 	_check("run: Skip layer down breaks barrier 1", not main.terrain.barrier_alive(1))
-	var def: UpgradeItemDef = main.catalog.items[0]
-	_check("run: item list is the catalog", _panel.controls["item_list"].item_count == main.catalog.items.size())
-	_panel.controls["item_list"].select(0)
-	_panel.controls["give"].pressed.emit()
-	_check("run: Give adds a stack of the selected item", main.drill.stacks_of(def) == 1)
+	_check("run: no Give item row (drill upgrade items removed, #124)",
+		not _panel.controls.has("give") and not _panel.controls.has("item_list"))
 	var weapons := WeaponCatalog.all()
 	_check("run: weapon list is the weapon catalog", _panel.controls["weapon_list"].item_count == weapons.size())
 	_panel.controls["weapon_list"].select(weapons.find(load("res://data/weapons/flamethrower.tres")))
@@ -205,7 +202,7 @@ func test_controls_disable_when_the_run_ends() -> void:
 	_check("run ends: controls enabled while the run exists", not _panel.controls["skip_down"].disabled)
 	main.free()
 	_check("run ends: controls disabled the moment the run goes away",
-		_panel.controls["skip_down"].disabled and _panel.controls["give"].disabled
+		_panel.controls["skip_down"].disabled
 		and _panel.controls["kill"].disabled)
 	_panel.set_open(false)
 	paused = false
@@ -215,7 +212,7 @@ func test_controls_disable_when_the_run_ends() -> void:
 func _shop() -> Node:
 	var shop: Node = load("res://scripts/shop_menu.gd").new()
 	root.add_child(shop)
-	shop.open(load("res://data/item_catalog.tres"))
+	shop.open()
 	return shop
 
 

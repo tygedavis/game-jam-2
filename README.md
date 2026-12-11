@@ -34,11 +34,10 @@ production or plain release builds.
 |---|---|
 | Invincible | The drill takes no damage and can't die. |
 | Noclip | The drill passes through dirt, gems and layer barriers without digging. Enemies still block it. |
-| Infinite money | A huge wallet for trying shop purchases. It is a throwaway session: **nothing is saved**, and turning it off restores your real money, unlocks and upgrade levels. Banked run earnings are discarded too. |
+| Infinite money | A huge wallet. It is a throwaway session: **nothing is saved**, and turning it off restores your real money. Banked run earnings are discarded too. |
 | Pause enemy spawning | No new enemies appear. |
 | Skip layer down / up | Jumps the drill to the next layer down (breaking its barrier, no payout) or back up one. Run only. |
 | Kill all enemies | Removes every enemy on screen. Run only. |
-| Give 1 stack | Pick an upgrade item from the list and add one stack of it for this run (up to its cap). Run only. |
 
 While any toggle is on, a yellow `DEV: ...` line shows at the bottom left, so you know a cheat is active. The toggles stay on
 between the surface and runs until you turn them off or quit.

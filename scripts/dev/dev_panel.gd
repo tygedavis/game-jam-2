@@ -6,7 +6,7 @@ extends CanvasLayer
 const PerfOverlay := preload("res://scripts/dev/perf_overlay.gd")
 
 ## Controls by key, so tests can drive them: invincible, noclip, infinite_money, spawning_paused,
-## perf_overlay, skip_down, skip_up, kill, item_list, give, weapon_list, equip, upgrade_list,
+## perf_overlay, skip_down, skip_up, kill, weapon_list, equip, upgrade_list,
 ## upgrade, status.
 var controls := {}
 
@@ -54,7 +54,6 @@ func set_open(open: bool) -> void:
 	_open = open
 	_window.visible = open
 	if open:
-		_fill_items()
 		_fill_weapons()
 		_fill_upgrades()
 	_refresh()
@@ -113,13 +112,6 @@ func _build() -> void:
 	_add_button(col, "skip_down", "Skip layer down (breaks the barrier)", func() -> void: DevActions.skip_layer(DevMode.run, 1))
 	_add_button(col, "skip_up", "Skip layer up", func() -> void: DevActions.skip_layer(DevMode.run, -1))
 	_add_button(col, "kill", "Kill all enemies", func() -> void: DevActions.kill_enemies(DevMode.run))
-	var row := HBoxContainer.new()
-	col.add_child(row)
-	var list := OptionButton.new()
-	list.custom_minimum_size = Vector2(260, 0)
-	row.add_child(list)
-	controls["item_list"] = list
-	_add_button(row, "give", "Give 1 stack", _give_selected)
 	var weapon_row := HBoxContainer.new()
 	col.add_child(weapon_row)
 	var weapons := OptionButton.new()
@@ -150,14 +142,6 @@ func _add_button(parent: Node, key: String, text: String, on_pressed: Callable) 
 	b.pressed.connect(on_pressed)
 	parent.add_child(b)
 	controls[key] = b
-
-
-func _give_selected() -> void:
-	var run: Node = DevMode.run
-	var list: OptionButton = controls["item_list"]
-	if run == null or list.selected < 0:
-		return
-	DevActions.give_item(run, run.catalog.items[list.selected])
 
 
 func _equip_selected() -> void:
@@ -198,25 +182,14 @@ func _fill_weapons() -> void:
 		list.add_item("%s (%s)" % [def.display_name, "secondary" if def.slot == WeaponDef.SLOT_SECONDARY else "primary"])
 
 
-func _fill_items() -> void:
-	var list: OptionButton = controls["item_list"]
-	list.clear()
-	var run: Node = DevMode.run
-	if run == null or run.catalog == null:
-		return
-	for def in run.catalog.items:
-		list.add_item(def.display_name)
-
-
 ## Syncs the toggles with DevMode, enables the run-only controls only during a run, and shows or
 ## hides the status line and the performance overlay.
 func _refresh() -> void:
 	for key in ["invincible", "noclip", "infinite_money", "spawning_paused", "show_chests", "perf_overlay"]:
 		(controls[key] as CheckButton).set_pressed_no_signal(DevMode.get(key))
 	var in_run := DevMode.run != null
-	for key in ["skip_down", "skip_up", "kill", "give", "equip", "upgrade"]:
+	for key in ["skip_down", "skip_up", "kill", "equip", "upgrade"]:
 		(controls[key] as Button).disabled = not in_run
-	(controls["item_list"] as OptionButton).disabled = not in_run
 	(controls["weapon_list"] as OptionButton).disabled = not in_run
 	(controls["upgrade_list"] as OptionButton).disabled = not in_run
 	var status: Label = controls["status"]

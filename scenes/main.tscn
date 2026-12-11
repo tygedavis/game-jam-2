@@ -15,14 +15,12 @@
 [ext_resource type="AudioStream" uid="uid://c0c47g6nrrsbt" path="res://Music/underground_2.mp3" id="18_dp3eg"]
 [ext_resource type="Resource" uid="uid://dwb74jqv3io7k" path="res://data/gems/emerald.tres" id="19"]
 [ext_resource type="Resource" uid="uid://c8xl7surtiwtm" path="res://data/gems/topaz.tres" id="20"]
-[ext_resource type="Resource" path="res://data/item_catalog.tres" id="catalog"]
 [ext_resource type="Texture2D" uid="uid://y6k6qv47nvf4" path="res://assets/sprites/drill-motion-sheet.png" id="drill_tex"]
 [ext_resource type="Script" uid="uid://cyvk3cyddj46u" path="res://scripts/auto_sprite.gd" id="sprite_script"]
 
 [node name="Main" type="Node2D" unique_id=1246000161]
 script = ExtResource("1")
 enemy_defs = Array[ExtResource("9")]([ExtResource("10")])
-catalog = ExtResource("catalog")
 
 [node name="Terrain" type="Node2D" parent="." unique_id=186850467]
 script = ExtResource("2")

@@ -13,6 +13,9 @@ extends WeaponBehavior
 func fire(drill: Drill, _weapon: Weapon, _aim: Vector2, _delta: float) -> void:
 	var origin := drill.position
 	for node in drill.get_tree().get_nodes_in_group("enemies"):
+		# Skip enemies already killed this frame (they stay in the group until the frame ends). The
+		# pulse deals no damage for now; this also keeps it from hitting a corpse if damage is
+		# added later (Notion: subject to change).
 		if node.has_method("is_dying") and node.is_dying():
 			continue
 		var box: Rect2 = node.rect()

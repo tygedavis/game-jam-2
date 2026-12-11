@@ -23,9 +23,9 @@ func _ready() -> void:
 	load_game()
 
 
-## True if chests may offer it: bought at the shop, or a starter.
+## True if chests may offer it: it was bought at the shop.
 func is_unlocked(r: Resource) -> bool:
-	return ShopCatalog.starts_unlocked(r) or unlocked.has(ShopCatalog.key(r))
+	return unlocked.has(ShopCatalog.key(r))
 
 
 func can_unlock(r: Resource) -> bool:

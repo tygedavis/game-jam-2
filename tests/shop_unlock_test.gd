@@ -1,6 +1,6 @@
 extends SceneTree
 ## Headless tests for shop unlocks in Save and ShopCatalog (#61): what is for sale, buying, the
-## starter, and saving/loading unlocks.
+## nothing unlocked at the start, and saving/loading unlocks.
 ## Run: godot --headless --path . --script tests/shop_unlock_test.gd
 
 const TEST_PATH := "user://shop_unlock_test.json"
@@ -40,10 +40,9 @@ func _test_catalog() -> void:
 	var bomb: WeaponDef = load("res://data/weapons/bomb.tres")
 	var gun: WeaponDef = load("res://data/weapons/basic_gun.tres")
 	var dig: DrillUpgrade = load("res://data/drill_upgrades/dig_power.tres")
-	var sale := ShopCatalog.for_sale()
-	check("the flamethrower is the starter", ShopCatalog.starts_unlocked(flame))
-	check("the starter is not for sale", not sale.has(flame))
-	check("other secondaries are for sale", sale.has(bomb) and sale.has(load("res://data/weapons/turret.tres")))
+	var sale := ShopCatalog.all()
+	check("every secondary is for sale, the flamethrower too", sale.has(flame)
+		and sale.has(bomb) and sale.has(load("res://data/weapons/turret.tres")))
 	check("drill upgrades are for sale", sale.has(dig))
 	check("primaries are not sold here", not ShopCatalog.all().has(gun))
 	check("keys are prefixed by kind", ShopCatalog.key(bomb) == "weapon/bomb" and ShopCatalog.key(dig) == "drill/dig_power")
@@ -58,10 +57,9 @@ func _test_buying() -> void:
 	var s = _save()
 	var bomb: WeaponDef = load("res://data/weapons/bomb.tres")
 	var flame: WeaponDef = load("res://data/weapons/flamethrower.tres")
-	check("fresh: starter unlocked", s.is_unlocked(flame))
+	check("fresh: nothing unlocked, the flamethrower included", not s.is_unlocked(flame))
 	check("fresh: bomb locked", not s.is_unlocked(bomb))
 	check("can't buy with no money", not s.can_unlock(bomb) and not s.unlock(bomb))
-	check("can't buy the starter", not s.can_unlock(flame))
 	s.money = bomb.unlock_cost
 	check("buying at the exact price works", s.unlock(bomb))
 	check("price paid", s.money == 0)

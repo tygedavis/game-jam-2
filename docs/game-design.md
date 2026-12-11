@@ -61,7 +61,7 @@ A 2D side-view roguelite with weapon chests found buried in the ground. You play
 ### Progression (two tiers)
 - **Baseline:** the drill's own stats (speed, dig power, HP) are fixed and intentionally weak.
 - **In-run:** chests buried in the dirt give secondary weapons and their upgrades, and drill upgrades (see Combat). Upgrades reset every run.
-- **Permanent (meta):** money and shop unlocks are saved between runs. A chest only offers what was bought at the shop (#61, Tyge 2026-12-11): each secondary weapon and each drill upgrade is one permanent purchase, and a bought weapon brings all its paths and upgrades with it. The **Flamethrower is unlocked from the start** (`unlocked_from_start`), so the first chest always has something. Prices are data (`unlock_cost` on the `WeaponDef` / `DrillUpgrade`; placeholders: 150 per weapon, 100 per drill upgrade). `ShopCatalog` lists what is for sale from the data folders.
+- **Permanent (meta):** money and shop unlocks are saved between runs. A chest only offers what was bought at the shop (#61, Tyge 2026-12-11): each secondary weapon and each drill upgrade is one permanent purchase, and a bought weapon brings all its paths and upgrades with it. **Nothing starts unlocked**, and a run with nothing unlocked has **no chests at all** (Tyge's PR #126 review), so the first purchase is what makes chests appear. Prices are data (`unlock_cost` on the `WeaponDef` / `DrillUpgrade`; placeholders: 150 per weapon, 100 per drill upgrade). `ShopCatalog` lists what is for sale from the data folders.
 - **Removed (#124):** the drill upgrade items Sharp Tip (+attack damage), Turbo Tread (+move speed) and Fast Gears (+attack speed), with their shop unlocks and levels. Chests replace them. Old saves still load: their item unlocks and levels are ignored and dropped on the next save, and money is kept (spent money is not refunded).
 
 ### Run end and death
@@ -79,7 +79,7 @@ A 2D side-view roguelite with weapon chests found buried in the ground. You play
 - Returning from a run puts the player back here.
 
 ### The owner (shop)
-- A character on the surface who accepts gems and money. The shop sells unlocks for chests (#61): every secondary except the starter, and every drill upgrade. Keys 1-9 or a click buy; owned rows say Owned. Primaries for sale are planned (#58).
+- A character on the surface who accepts gems and money. The shop sells unlocks for chests (#61): every secondary and every drill upgrade. Keys 1-9 or a click buy; owned rows say Owned. Primaries for sale are planned (#58).
 
 ### Win condition
 - None for now. Treat it as an open-ended dig. Do not build a final depth or boss yet.

@@ -53,7 +53,7 @@ func _test_menu_open_close() -> void:
 	menu.closed.connect(func(): closed_count[0] += 1)
 	menu.open()
 	check("opens", menu.visible)
-	check("one row per thing for sale", menu._box.get_child_count() == ShopCatalog.for_sale().size() and not _nothing_label(menu))
+	check("one row per thing for sale", menu._box.get_child_count() == ShopCatalog.all().size() and not _nothing_label(menu))
 	check("title shows the wallet", menu._title.text.contains("Money:"))
 	menu._input(_space_event())
 	check("Space hides the menu", not menu.visible)

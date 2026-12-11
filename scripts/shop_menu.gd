@@ -57,7 +57,7 @@ func _refresh() -> void:
 	for child in _box.get_children():
 		child.queue_free()
 	_title.text = "THE OWNER'S SHOP    Money: %d" % Save.money
-	_items = ShopCatalog.for_sale()
+	_items = ShopCatalog.all()
 	if _items.is_empty():
 		var empty := Label.new()
 		empty.text = "Nothing for sale yet"

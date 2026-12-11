@@ -248,11 +248,19 @@ func _test_in_a_run() -> void:
 	paused = false
 	var save = root.get_node("Save")
 	var old_unlocked: Array = save.unlocked
-	save.unlocked = [] # nothing bought: only the starter can be offered (#61)
+	save.unlocked = [] # nothing bought: no chests at all (#61)
+	var empty_run: Node = load("res://scenes/main.tscn").instantiate()
+	root.add_child(empty_run)
+	await process_frame
+	check("run: nothing bought, so no chests spawn", empty_run.terrain.chest_chance == 0.0)
+	empty_run.free()
+	var bomb: WeaponDef = load("res://data/weapons/bomb.tres")
+	save.unlocked = [ShopCatalog.key(bomb)] # only the bomb bought
 	var main: Node = load("res://scenes/main.tscn").instantiate()
 	root.add_child(main)
 	await process_frame
 	var t: Terrain = main.terrain
+	check("run: something bought, so chests spawn", t.chest_chance > 0.0)
 	t.gem_chance = 0.0
 	t.chest_chance = 1.0 # every tile holds a chest
 	t.carve(Rect2i(0, 5, 1, 3))
@@ -266,8 +274,7 @@ func _test_in_a_run() -> void:
 	var weapon_at := options.find_custom(func(o: Resource) -> bool: return o is WeaponDef)
 	check("run: no secondary yet, so it offers secondaries (and maybe a drill upgrade)", weapon_at >= 0
 		and options.all(func(o: Resource) -> bool: return o is WeaponDef or o is DrillUpgrade) and menu.buttons.size() == options.size())
-	check("run: nothing bought, so only the starter is offered", options.size() == 1
-		and options[0] == load("res://data/weapons/flamethrower.tres"))
+	check("run: only what was bought is offered", options.size() == 1 and options[0] == bomb)
 	check("run: the chest is marked opened", not t.chest_exposed(cell))
 	menu.buttons[weapon_at].pressed.emit()
 	check("run: picking equips a secondary and resumes", main.drill.secondary != null and not paused and not menu.is_open())

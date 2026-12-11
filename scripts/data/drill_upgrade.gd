@@ -13,8 +13,6 @@ const DIR := "res://data/drill_upgrades/"
 @export var max_stacks := 5
 ## Shop price to unlock it, so chests can offer it (#61).
 @export var unlock_cost := 100
-## Chests can offer it without buying it first.
-@export var unlocked_from_start := false
 ## Dig power added per stack, as a fraction of the drill's base dig power (0.2 = +20%). Stacks add
 ## up, not compound: 3 x +20% = +60%. Only digging changes; attacks do not.
 @export var dig_power_percent := 0.2

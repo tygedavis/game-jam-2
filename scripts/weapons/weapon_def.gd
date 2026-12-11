@@ -19,8 +19,6 @@ const SLOT_SECONDARY := 1
 @export var limiter: WeaponLimiter
 ## Shop price to unlock this secondary, so chests can offer it (#61). Primaries ignore it.
 @export var unlock_cost := 150
-## A secondary chests can offer without buying it first (the starter, so early chests have something).
-@export var unlocked_from_start := false
 ## A secondary's upgrade paths (#59), usually two. Empty means it has no upgrades yet.
 @export var upgrade_paths: Array[UpgradePath] = []
 ## Placeholder visuals, also the HUD meter color.

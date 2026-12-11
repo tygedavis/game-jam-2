@@ -84,6 +84,10 @@ func test_toggles_and_status() -> void:
 	_check("toggle: noclip and spawn pause flip DevMode", _dev.noclip and _dev.spawning_paused)
 	_panel.controls["noclip"].button_pressed = false
 	_panel.controls["spawning_paused"].button_pressed = false
+	_panel.controls["show_chests"].button_pressed = true
+	_check("toggle: show chests flips DevMode", _dev.show_chests)
+	_panel.controls["show_chests"].button_pressed = false
+	_check("toggle: show chests off again", not _dev.show_chests)
 
 
 func test_money_toggle() -> void:

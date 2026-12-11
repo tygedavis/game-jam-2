@@ -206,5 +206,11 @@ func _test_in_a_run() -> void:
 	check("run: the chest is marked opened", not t.chest_exposed(cell))
 	menu.buttons[0].pressed.emit()
 	check("run: picking equips a secondary and resumes", main.drill.secondary != null and not paused and not menu.is_open())
+	var dev := root.get_node("DevMode")
+	check("run: buried chests hidden by default", not t.reveal_buried_chests)
+	dev.set_flag(&"show_chests", true)
+	check("run: the dev toggle reveals buried chests", t.reveal_buried_chests)
+	dev.set_flag(&"show_chests", false)
+	check("run: and hides them again", not t.reveal_buried_chests)
 	main.queue_free()
 	await process_frame

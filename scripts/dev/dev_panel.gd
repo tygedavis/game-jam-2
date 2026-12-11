@@ -107,6 +107,7 @@ func _build() -> void:
 	_add_toggle(col, "noclip", "Noclip (through dirt and barriers)", func(on: bool) -> void: DevMode.set_flag(&"noclip", on))
 	_add_toggle(col, "infinite_money", "Infinite money (session only, never saved)", DevMode.set_infinite_money)
 	_add_toggle(col, "spawning_paused", "Pause enemy spawning", func(on: bool) -> void: DevMode.set_flag(&"spawning_paused", on))
+	_add_toggle(col, "show_chests", "Show buried chests", func(on: bool) -> void: DevMode.set_flag(&"show_chests", on))
 	_add_toggle(col, "perf_overlay", "Performance overlay (FPS, frame time, ...)", func(on: bool) -> void: DevMode.set_flag(&"perf_overlay", on))
 	col.add_child(HSeparator.new())
 	_add_button(col, "skip_down", "Skip layer down (breaks the barrier)", func() -> void: DevActions.skip_layer(DevMode.run, 1))
@@ -210,7 +211,7 @@ func _fill_items() -> void:
 ## Syncs the toggles with DevMode, enables the run-only controls only during a run, and shows or
 ## hides the status line and the performance overlay.
 func _refresh() -> void:
-	for key in ["invincible", "noclip", "infinite_money", "spawning_paused", "perf_overlay"]:
+	for key in ["invincible", "noclip", "infinite_money", "spawning_paused", "show_chests", "perf_overlay"]:
 		(controls[key] as CheckButton).set_pressed_no_signal(DevMode.get(key))
 	var in_run := DevMode.run != null
 	for key in ["skip_down", "skip_up", "kill", "give", "equip", "upgrade"]:

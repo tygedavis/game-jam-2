@@ -54,6 +54,8 @@ var _barrier_money := 0
 func _ready() -> void:
 	DevMode.run = self
 	drill.terrain = terrain
+	_sync_dev_view()
+	DevMode.changed.connect(_sync_dev_view)
 	# Only unlocked upgrade items can be found in the ground.
 	var pool: Array[UpgradeItemDef] = []
 	for def in catalog.items:
@@ -108,6 +110,11 @@ func _ready() -> void:
 	add_child(_pause_menu)
 	_update_hud()
 	Reticle.apply()
+
+
+## Applies dev-mode viewing aids to this run (buried chests shown through the dirt).
+func _sync_dev_view() -> void:
+	terrain.reveal_buried_chests = DevMode.show_chests
 
 
 func _exit_tree() -> void:

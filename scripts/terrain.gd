@@ -63,6 +63,11 @@ var _override_by_layer := {}
 var _tiles := {} # Vector2i -> current HP (<= 0 means dug out)
 var _gem_hp := {} # Vector2i -> remaining gem durability (only gems that have been hit)
 var _gems_done := {} # Vector2i -> true once a gem has been collected
+## Draws buried, unopened chests through the dirt as an outline (a debugging aid; dev mode sets it).
+var reveal_buried_chests := false:
+	set(value):
+		reveal_buried_chests = value
+		queue_redraw()
 var _chests_opened := {} # Vector2i -> true once a chest has been opened
 var _gem_hit_at := {} # Vector2i -> Time.get_ticks_msec() of the gem's latest hit (drives the shake)
 var _view := Rect2()
@@ -449,6 +454,8 @@ func _draw() -> void:
 					draw_rect(Rect2(spot - Vector2(5, 5), Vector2(10, 10)), upgrade.color)
 			if chest_exposed(cell): # buried chests stay hidden until their dirt is mined
 				_draw_chest(Vector2(x + 0.5, y + 0.5) * TILE)
+			elif reveal_buried_chests and hp > 0.0 and chest_at(cell) and not _chests_opened.has(cell):
+				_draw_buried_chest(Vector2(x + 0.5, y + 0.5) * TILE)
 			var gem := gem_at(cell)
 			if gem == null or _gems_done.has(cell):
 				continue
@@ -465,6 +472,13 @@ func _draw_chest(center: Vector2) -> void:
 	draw_rect(Rect2(body.position + Vector2(0, 4), Vector2(20, 2)), Color(0.95, 0.78, 0.25))
 	draw_rect(Rect2(center - Vector2(2, 1), Vector2(4, 4)), Color(0.95, 0.78, 0.25))
 	draw_rect(body, Color(0.25, 0.14, 0.05), false, 1.0)
+
+
+## Outline of a chest still under dirt, shown only while reveal_buried_chests is on.
+func _draw_buried_chest(center: Vector2) -> void:
+	var body := Rect2(center - Vector2(10, 7), Vector2(20, 14))
+	draw_rect(body, Color(0.95, 0.78, 0.25, 0.35))
+	draw_rect(body, Color(0.95, 0.78, 0.25), false, 2.0)
 
 
 ## Draws every unbroken barrier in view as a full-width metal plate; damage tints it toward red.

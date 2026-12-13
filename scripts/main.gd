@@ -113,7 +113,7 @@ func _sync_dev_view() -> void:
 ## a sound with no clips yet is silent, so new hooks can go in before the audio exists.
 func _connect_sounds() -> void:
 	terrain.tile_broken.connect(func(_cell: Vector2i) -> void: Sfx.play(&"dirt_break"))
-	terrain.gem_broken.connect(func(_def: GemDef, _at: Vector2) -> void: Sfx.play(&"gem_collect"))
+	terrain.gem_broken.connect(func(_def: GemDef, _at: Vector2) -> void: Sfx.play(&"gem_break"))
 	terrain.barrier_hit.connect(func(_layer: int, _fraction: float, _at: Vector2) -> void: Sfx.play(&"barrier_hit"))
 	terrain.barrier_broken.connect(func(_layer: int, _payout: int, _at: Vector2) -> void: Sfx.play(&"barrier_break"))
 	drill.weapon_fired.connect(_on_weapon_fired)
@@ -219,6 +219,7 @@ func _on_gem_collected(def: GemDef) -> void:
 	_gem_value += def.value
 	_update_hud()
 	_gem_hud.pulse()
+	Sfx.play(&"gem_collect")
 
 
 func _on_barrier_broken(_layer: int, payout: int, _at: Vector2) -> void:

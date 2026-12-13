@@ -14,6 +14,11 @@ script = ExtResource("2")
 name = &"gem_collect"
 max_voices = 4
 
+[sub_resource type="Resource" id="SfxDef_gem_break"]
+script = ExtResource("2")
+name = &"gem_break"
+max_voices = 4
+
 [sub_resource type="Resource" id="SfxDef_barrier_hit"]
 script = ExtResource("2")
 name = &"barrier_hit"
@@ -43,4 +48,4 @@ max_voices = 2
 
 [resource]
 script = ExtResource("1")
-sounds = Array[ExtResource("2")]([SubResource("SfxDef_dirt_break"), SubResource("SfxDef_gem_collect"), SubResource("SfxDef_barrier_hit"), SubResource("SfxDef_barrier_break"), SubResource("SfxDef_shoot"), SubResource("SfxDef_enemy_die"), SubResource("SfxDef_player_hurt")])
+sounds = Array[ExtResource("2")]([SubResource("SfxDef_dirt_break"), SubResource("SfxDef_gem_collect"), SubResource("SfxDef_gem_break"), SubResource("SfxDef_barrier_hit"), SubResource("SfxDef_barrier_break"), SubResource("SfxDef_shoot"), SubResource("SfxDef_enemy_die"), SubResource("SfxDef_player_hurt")])

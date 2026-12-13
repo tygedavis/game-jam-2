@@ -22,6 +22,9 @@ var _warned := {} # unknown names already warned about
 
 
 func _ready() -> void:
+	# Keep playing while the tree is paused (chest and pause menus), so a sound that starts right
+	# before a menu opens isn't frozen, and menus can have sounds too.
+	process_mode = Node.PROCESS_MODE_ALWAYS
 	if library == null:
 		library = load(LIBRARY_PATH) as SfxLibrary
 	if library == null:

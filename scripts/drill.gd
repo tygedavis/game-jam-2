@@ -83,6 +83,15 @@ func take_damage(amount: float) -> void:
 		hurt.emit()
 
 
+## Restores up to `amount` HP, never above max_hp. Returns how much was actually restored.
+func heal(amount: float) -> float:
+	if hp <= 0.0:
+		return 0.0
+	var before := hp
+	hp = minf(hp + maxf(amount, 0.0), max_hp)
+	return hp - before
+
+
 func _physics_process(delta: float) -> void:
 	_invuln = maxf(_invuln - delta, 0.0)
 	var input := _read_input()

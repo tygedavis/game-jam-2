@@ -49,7 +49,7 @@ folder may reference it; `tests/dev_isolation_test.gd` checks this.
 ## Sound effects
 Gameplay code plays sounds by name: `Sfx.play(&"dirt_break")`. The `Sfx` autoload (`scripts/sfx.gd`) reads every sound from
 `data/sfx_library.tres`. These sounds are already defined and wired up in `main.gd`, but have no clips yet, so they are silent:
-`dirt_break`, `gem_break` (a gem is dug free), `gem_collect` (its shards reach the drill and it counts), `barrier_hit`, `barrier_break`, `shoot`, `enemy_die`, `player_hurt`.
+`dirt_break`, `gem_break` (a gem is dug free), `gem_collect` (its shards reach the drill and it counts), `barrier_hit`, `barrier_break`, `shoot`, `enemy_die`, `player_hurt`, `heal` (a healing pickup is taken).
 
 **Give an existing sound a clip:** drop the file(s) in `assets/audio/sfx/` (WAV for short effects), open
 `data/sfx_library.tres` in the inspector, and drag them into that sound's `streams`. Add two or three takes and one is

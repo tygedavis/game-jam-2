@@ -17,6 +17,8 @@ signal gem_broken(def: GemDef, at: Vector2)
 signal barrier_hit(layer: int, fraction: float, at: Vector2)
 ## A barrier broke. `payout` is the money it awards.
 signal barrier_broken(layer: int, payout: int, at: Vector2)
+## The player broke a dirt tile (enemy digging doesn't fire this).
+signal tile_broken(cell: Vector2i)
 
 const TILE := 32
 const SKY_COLOR := Color(0.55, 0.75, 0.9)
@@ -272,6 +274,8 @@ func damage(cell: Vector2i, amount: float, collect := false) -> bool:
 		var hp := maxf(_hp_at(cell) - amount, 0.0)
 		_tiles[cell] = hp
 		_redraw_chunk(_chunk_of(cell))
+		if hp <= 0.0 and collect:
+			tile_broken.emit(cell)
 		return hp <= 0.0
 	if not collect or not gem_exposed(cell):
 		return false

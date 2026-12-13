@@ -99,6 +99,7 @@ func _ready() -> void:
 	_pause_menu.back_to_surface.connect(_abandon_run.bind("res://scenes/surface.tscn"))
 	_pause_menu.quit.connect(_abandon_run.bind("res://scenes/start_menu.tscn"))
 	add_child(_pause_menu)
+	_connect_sounds()
 	_update_hud()
 	Reticle.apply()
 
@@ -106,6 +107,23 @@ func _ready() -> void:
 ## Applies dev-mode viewing aids to this run (buried chests shown through the dirt).
 func _sync_dev_view() -> void:
 	terrain.reveal_buried_chests = DevMode.show_chests
+
+
+## Every gameplay sound effect in the run, in one place. Names are entries in data/sfx_library.tres;
+## a sound with no clips yet is silent, so new hooks can go in before the audio exists.
+func _connect_sounds() -> void:
+	terrain.tile_broken.connect(func(_cell: Vector2i) -> void: Sfx.play(&"dirt_break"))
+	terrain.gem_broken.connect(func(_def: GemDef, _at: Vector2) -> void: Sfx.play(&"gem_break"))
+	terrain.barrier_hit.connect(func(_layer: int, _fraction: float, _at: Vector2) -> void: Sfx.play(&"barrier_hit"))
+	terrain.barrier_broken.connect(func(_layer: int, _payout: int, _at: Vector2) -> void: Sfx.play(&"barrier_break"))
+	drill.weapon_fired.connect(_on_weapon_fired)
+	drill.hurt.connect(func() -> void: Sfx.play(&"player_hurt"))
+
+
+## Each weapon names its own sound (WeaponDef.fire_sound, "shoot" by default).
+func _on_weapon_fired(def: WeaponDef) -> void:
+	if def.fire_sound != &"":
+		Sfx.play(def.fire_sound)
 
 
 func _exit_tree() -> void:
@@ -201,6 +219,7 @@ func _on_gem_collected(def: GemDef) -> void:
 	_gem_value += def.value
 	_update_hud()
 	_gem_hud.pulse()
+	Sfx.play(&"gem_collect")
 
 
 func _on_barrier_broken(_layer: int, payout: int, _at: Vector2) -> void:
@@ -211,6 +230,7 @@ func _on_barrier_broken(_layer: int, payout: int, _at: Vector2) -> void:
 
 func _on_enemy_killed(_def: EnemyDef, _at: Vector2) -> void:
 	_kills += 1
+	Sfx.play(&"enemy_die")
 
 
 func _on_player_died() -> void:

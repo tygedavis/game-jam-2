@@ -54,8 +54,13 @@ func _ready() -> void:
 	DevMode.changed.connect(_sync_dev_view)
 	_spawn_timer = spawn_cooloff
 	# No chests at all until something is bought at the shop (#61, Tyge's PR #126 review).
-	if not ShopCatalog.all().any(Save.is_unlocked):
+	# A bought primary doesn't count: chests never offer primaries.
+	if not ShopCatalog.chest_items().any(Save.is_unlocked):
 		terrain.chest_chance = 0.0
+	# The primary chosen at the shop (#58); the drill keeps its default when none is.
+	var primary := Save.equipped_primary()
+	if primary != null:
+		drill.equip(primary)
 	drill.hp = drill.max_hp
 	drill.position = SPAWN
 	camera.position = drill.position

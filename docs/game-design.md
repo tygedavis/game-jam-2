@@ -15,7 +15,7 @@ A 2D side-view roguelite with weapon chests found buried in the ground. You play
 3. **Find chests** buried in the ground. Each offers a secondary weapon, an upgrade to the current one, or a drill upgrade (dig power) for the rest of the run (see Combat). Chests replaced the old drill upgrade items (Sharp Tip, Turbo Tread, Fast Gears), which were removed in #124.
 4. **Collect gems** (and money) buried in the ground.
 5. **Choose when to return** to the surface. The player decides when to go back; going back is a risk and reward call.
-6. **Visit the owner (shop)** and spend gems and money to unlock secondary weapons and drill upgrades, so chests can offer them (#61). Then dig again, able to go deeper.
+6. **Visit the owner (shop)** and spend gems and money to buy a primary weapon (#58) or to unlock secondary weapons and drill upgrades, so chests can offer them (#61). Then dig again, able to go deeper.
 
 ## Systems
 
@@ -35,7 +35,7 @@ A 2D side-view roguelite with weapon chests found buried in the ground. You play
 
 ### Combat
 - Attacking is player-issued and mouse-aimed (the cursor is a target reticle during a run). There are two weapon slots:
-  - **Primary** (hold left click): reliable. You start with the basic gun, which fires projectiles. Basic primaries are meant to be bought on the surface (#12).
+  - **Primary** (hold left click): reliable. You start with the basic gun, which fires projectiles. Other basic primaries are bought at the shop and stay owned (#58); the run starts with whichever one was last equipped there. The **Basic Gun** (free, always owned) uses the drill's own attack stats (10 damage every 0.4 s). The **Spread Gun** (200) fires 3 pellets in a 24 degree fan, 7 damage each, every 0.55 s (`SpreadShotBehavior`). The **Rapid Gun** (250) fires 5 damage shots every 0.15 s, slightly faster shots too. Bought guns use their own damage and interval from their `WeaponDef`, not the drill's. Numbers and prices are placeholders for playtesting. Primaries have no upgrades or shop levels yet.
   - **Secondary** (hold right click): wacky, powerful and a little unreliable, found in the map (#12). Each weapon has its own limit: the flamethrower runs on a fuel timer that drains while firing and recharges when idle; a bomb would use a cooldown. A HUD meter shows the secondary's limit.
   - Weapons are data-driven: a `WeaponDef` (`data/weapons/*.tres`) holds a behavior (the mechanic) and a limiter (the firing rule). A variant is a new `.tres`; a new mechanic or limiter is one script in `scripts/weapons/`. `WeaponCatalog` finds weapons by scanning `data/weapons/`, so dropping a `.tres` there is enough.
   - **Flamethrower** (the first secondary): a short cone of fire aimed at the reticle that deals high damage to enemies in a small area, limited by the fuel meter. The base flamethrower does **not** damage dirt; burning dirt comes only from the Path of the Volcano upgrade (below). In code this is `FlamethrowerBehavior.burns_dirt`, off in `data/weapons/flamethrower.tres`.
@@ -61,7 +61,7 @@ A 2D side-view roguelite with weapon chests found buried in the ground. You play
 ### Progression (two tiers)
 - **Baseline:** the drill's own stats (speed, dig power, HP) are fixed and intentionally weak.
 - **In-run:** chests buried in the dirt give secondary weapons and their upgrades, and drill upgrades (see Combat). Upgrades reset every run.
-- **Permanent (meta):** money and shop unlocks are saved between runs. A chest only offers what was bought at the shop (#61, Tyge 2026-12-11): each secondary weapon and each drill upgrade is one permanent purchase, and a bought weapon brings all its paths and upgrades with it. **Nothing starts unlocked**, and a run with nothing unlocked has **no chests at all** (Tyge's PR #126 review), so the first purchase is what makes chests appear. Prices are data (`unlock_cost` on the `WeaponDef` / `DrillUpgrade`; placeholders: 150 per weapon, 100 per drill upgrade). `ShopCatalog` lists what is for sale from the data folders.
+- **Permanent (meta):** money and shop unlocks are saved between runs. A chest only offers what was bought at the shop (#61, Tyge 2026-12-11): each secondary weapon and each drill upgrade is one permanent purchase, and a bought weapon brings all its paths and upgrades with it. **Nothing starts unlocked**, and a run with nothing unlocked has **no chests at all** (Tyge's PR #126 review), so the first purchase is what makes chests appear. Prices are data (`unlock_cost` on the `WeaponDef` / `DrillUpgrade`; placeholders: 150 per weapon, 100 per drill upgrade). `ShopCatalog` lists what is for sale from the data folders. A bought primary (#58) is owned instead: it is never offered by chests and buying one alone doesn't make chests appear. The save also records the equipped primary (`Save.primary`); an unknown or unowned id falls back to the Basic Gun, and New Game resets it.
 - **Removed (#124):** the drill upgrade items Sharp Tip (+attack damage), Turbo Tread (+move speed) and Fast Gears (+attack speed), with their shop unlocks and levels. Chests replace them. Old saves still load: their item unlocks and levels are ignored and dropped on the next save, and money is kept (spent money is not refunded).
 
 ### Run end and death
@@ -80,7 +80,7 @@ A 2D side-view roguelite with weapon chests found buried in the ground. You play
 - Returning from a run puts the player back here.
 
 ### The owner (shop)
-- A character on the surface who accepts gems and money. The shop sells unlocks for chests (#61): every secondary and every drill upgrade. Keys 1-9 or a click buy; owned rows say Owned. Primaries for sale are planned (#58).
+- A character on the surface who accepts gems and money. The shop lists primaries first (#58): buying one equips it, clicking an owned one equips it, and the equipped one says Equipped (the Basic Gun is listed so the player can switch back). Then it sells unlocks for chests (#61): every secondary and every drill upgrade. Keys 1-9 or a click buy; owned rows say Owned.
 
 ### Win condition
 - None for now. Treat it as an open-ended dig. Do not build a final depth or boss yet.
@@ -98,7 +98,7 @@ A testing aid, not part of the game. In debug builds only, press the backtick ke
 ## Open questions
 - Enemy roster: which burrowers and tunnel dwellers exist, and what the tunnel dwellers do uniquely with pre-dug tunnels.
 - Whether pre-dug tunnels are part of every layer's generated terrain and how they are generated.
-- What the shop sells (weapons are planned, #58 and #61) and other permanent upgrade types (e.g. HP).
+- Other permanent upgrade types the shop could sell (e.g. HP), and whether primaries get shop levels.
 - Whether owner upgrades are framed as drill upgrades, dog upgrades, or both (affects naming and art).
 - Other things the surface hub should contain.
 - Jam deadline and scope cutoff (not yet given).
@@ -107,7 +107,7 @@ A testing aid, not part of the game. In debug builds only, press the backtick ke
 - Barrier tuning: HP multiple, payout per layer, and whether broken barriers should ever persist across runs.
 - The weapon list, gem list, layer count, and names for each layer.
 - Gamepad support (aiming would need a stick). Digging has no trigger; attacks are aimed with the mouse.
-- Weapon finding and unlocks (#12): chests with 2-3 secondaries to choose from, primary chests (permanent unlock or stronger for one run), modifier chests, surface purchase of primaries, the secondary upgrade paths and their pools (see Combat), and the rest of the secondary list (bomb, arc lightning, sonic cannon, turret). Upgrade pools for arc lightning and sonic cannon, and the exact numbers for every path, are still open.
+- Weapon finding and unlocks (#12): chests with 2-3 secondaries to choose from, primary chests (permanent unlock or stronger for one run), modifier chests, the secondary upgrade paths and their pools (see Combat), and the rest of the secondary list (bomb, arc lightning, sonic cannon, turret). Upgrade pools for arc lightning and sonic cannon, and the exact numbers for every path, are still open.
 - Story and owner characterization.
 
 ## Guidance for agents

@@ -1,5 +1,6 @@
 extends SceneTree
 ## Headless tests for the owner's shop screen (#61): it lists unlocks for chests and buys them.
+## Primary weapon rows (#58) are tested in primary_weapons_test.gd.
 ## Run: godot --headless --path . --script tests/shop_menu_test.gd
 
 var _failed := false
@@ -80,20 +81,22 @@ func _test_buying() -> void:
 	var save = root.get_node("Save")
 	var had_file := FileAccess.file_exists(save.path)
 	var saved_text := FileAccess.get_file_as_string(save.path) if had_file else ""
-	var old := {"money": save.money, "unlocked": save.unlocked.duplicate()}
+	var old := {"money": save.money, "unlocked": save.unlocked.duplicate(), "primary": save.primary}
 	save.money = 0
 	save.unlocked = []
+	save.primary = ""
 	var menu = _shop_script.new()
 	root.add_child(menu)
 	menu.open()
-	var first: Resource = menu._items[0]
-	check("rows are disabled without money", menu._box.get_children().all(func(b: Button) -> bool: return b.disabled))
+	var first: Resource = load("res://data/weapons/bomb.tres")
+	check("rows are disabled without money (the equipped starter too)", menu._box.get_children().all(func(b: Button) -> bool: return b.disabled))
 	save.money = ShopCatalog.cost(first)
-	menu._buy(0)
+	menu._buy(menu._items.find(first))
 	check("clicking a row buys it", save.is_unlocked(first) and save.money == 0)
 	menu.free()
 	save.money = old["money"]
 	save.unlocked = old["unlocked"]
+	save.primary = old["primary"]
 	if had_file:
 		var f := FileAccess.open(save.path, FileAccess.WRITE)
 		f.store_string(saved_text)

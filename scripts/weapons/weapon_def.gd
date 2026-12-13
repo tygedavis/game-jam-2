@@ -17,7 +17,9 @@ const SLOT_SECONDARY := 1
 @export var scales_with_drill_stats := false
 @export var behavior: WeaponBehavior
 @export var limiter: WeaponLimiter
-## Shop price to unlock this secondary, so chests can offer it (#61). Primaries ignore it.
+## Shop price. A secondary bought at the shop can then turn up in chests (#61); a primary bought
+## there is owned and can be equipped from the shop (#58). A primary priced 0 is a starter, always
+## owned (the Basic Gun).
 @export var unlock_cost := 150
 ## A secondary's upgrade paths (#59), usually two. Empty means it has no upgrades yet.
 @export var upgrade_paths: Array[UpgradePath] = []

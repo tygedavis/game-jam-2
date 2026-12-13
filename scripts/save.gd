@@ -1,5 +1,6 @@
 extends Node
-## Autoload "Save": the persistent wallet and what was bought at the shop (user://save.json).
+## Autoload "Save": the persistent wallet, what was bought at the shop and the primary weapon
+## chosen there (user://save.json).
 ## `unlocked` holds ShopCatalog keys ("weapon/<id>", "drill/<id>", #61). Older saves hold bare ids
 ## of the removed drill upgrade items (#124) in "unlocked", and "item_levels": loading drops those,
 ## and the money is kept.
@@ -8,6 +9,8 @@ var path := "user://save.json"
 
 var money := 0
 var unlocked: Array = [] # ShopCatalog.key() of everything bought at the shop
+## Id of the primary weapon chosen at the shop (#58); "" means the starter. See equipped_primary().
+var primary := ""
 
 ## Loaded money is clamped to 0..MAX_MONEY so a hand-edited or corrupt file can't break the wallet.
 const MAX_MONEY := 1_000_000_000_000
@@ -23,9 +26,32 @@ func _ready() -> void:
 	load_game()
 
 
-## True if chests may offer it: it was bought at the shop.
+## True if it was bought at the shop (chests may offer it, or a primary can be equipped). A
+## starter primary (price 0) always counts as bought.
 func is_unlocked(r: Resource) -> bool:
-	return unlocked.has(ShopCatalog.key(r))
+	return ShopCatalog.is_starter(r) or unlocked.has(ShopCatalog.key(r))
+
+
+## The primary weapon a run starts with: the one chosen at the shop if it is still owned and still
+## exists, else the first starter primary (the Basic Gun). Null only if there is no primary at all.
+func equipped_primary() -> WeaponDef:
+	var fallback: WeaponDef = null
+	for def in ShopCatalog.primaries():
+		if def.id() == primary and is_unlocked(def):
+			return def
+		if fallback == null and ShopCatalog.is_starter(def):
+			fallback = def
+	return fallback
+
+
+## Chooses an owned primary for the next runs and saves. Returns false (changing nothing) for a
+## primary that wasn't bought, or anything that isn't a primary.
+func equip_primary(def: Resource) -> bool:
+	if not ShopCatalog.is_primary(def) or not is_unlocked(def):
+		return false
+	primary = def.id()
+	save_game()
+	return true
 
 
 func can_unlock(r: Resource) -> bool:
@@ -47,6 +73,7 @@ func unlock(r: Resource) -> bool:
 func reset() -> void:
 	money = 0
 	unlocked = []
+	primary = ""
 	save_game()
 
 
@@ -59,7 +86,7 @@ func bank(amount: int) -> void:
 func enter_sandbox() -> void:
 	if sandbox:
 		return
-	_real = {"money": money, "unlocked": unlocked.duplicate()}
+	_real = {"money": money, "unlocked": unlocked.duplicate(), "primary": primary}
 	sandbox = true
 	money = SANDBOX_MONEY
 
@@ -70,6 +97,7 @@ func exit_sandbox() -> void:
 		return
 	money = _real["money"]
 	unlocked = _real["unlocked"]
+	primary = _real["primary"]
 	_real = {}
 	sandbox = false
 
@@ -85,7 +113,7 @@ func save_game() -> bool:
 	if f == null:
 		push_error("Save: could not open %s for writing (error %d)" % [tmp, FileAccess.get_open_error()])
 		return false
-	f.store_string(JSON.stringify({"money": money, "unlocked": unlocked}))
+	f.store_string(JSON.stringify({"money": money, "unlocked": unlocked, "primary": primary}))
 	f.flush()
 	var write_err := f.get_error()
 	f.close()
@@ -103,7 +131,8 @@ func save_game() -> bool:
 ## Loads the save, validating every field (issue #28). A file that isn't a JSON object is moved to
 ## <path>.bad with a warning, so the next save can't overwrite whatever is recoverable in it.
 ## Money of the wrong type falls back to 0 and is clamped to a sane range. Only "kind/id" strings
-## are kept from unlocked (old bare item ids are dropped); other keys are ignored.
+## are kept from unlocked (old bare item ids are dropped), and primary must be a string (an
+## unknown or unowned id is ignored by equipped_primary()); other keys are ignored.
 func load_game() -> void:
 	if not FileAccess.file_exists(path):
 		return
@@ -118,6 +147,8 @@ func load_game() -> void:
 		for k in raw:
 			if k is String and k.contains("/") and not unlocked.has(k):
 				unlocked.append(k)
+	var chosen = data.get("primary", "")
+	primary = chosen if chosen is String else ""
 
 
 ## A JSON number as an int; anything else (string, array, null...) is 0.

@@ -1,7 +1,8 @@
 class_name ShopMenu
 extends CanvasLayer
-## The owner's shop (#61). Call open(); keys 1-9 or a click buy, Space/Esc close. It sells unlocks:
-## each secondary weapon and drill upgrade bought here can then turn up in chests (ShopCatalog).
+## The owner's shop (#61). Call open(); keys 1-9 or a click buy, Space/Esc close. It sells primary
+## weapons, which are owned and equipped from here (#58), and unlocks: each secondary weapon and
+## drill upgrade bought here can then turn up in chests (ShopCatalog).
 
 signal closed
 
@@ -38,7 +39,7 @@ func _ready() -> void:
 	_box.add_theme_constant_override("separation", 8)
 	col.add_child(_box)
 	var hint := Label.new()
-	hint.text = "1-9 or click to buy    Space / Esc to leave"
+	hint.text = "1-9 or click to buy or equip    Space / Esc to leave"
 	hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	col.add_child(hint)
 
@@ -66,26 +67,44 @@ func _refresh() -> void:
 		return
 	for i in _items.size():
 		var b := Button.new()
-		b.text = "%d. %s" % [i + 1, row_text(_items[i], Save.is_unlocked(_items[i]))]
+		var item := _items[i]
+		var equipped := item == Save.equipped_primary()
+		b.text = "%d. %s" % [i + 1, row_text(item, Save.is_unlocked(item), equipped)]
 		b.custom_minimum_size = Vector2(560, 40)
-		b.disabled = not Save.can_unlock(_items[i])
+		var can_equip := ShopCatalog.is_primary(item) and Save.is_unlocked(item) and not equipped
+		b.disabled = not (Save.can_unlock(item) or can_equip)
 		b.pressed.connect(_buy.bind(i))
 		_box.add_child(b)
 
 
 ## The text of one shop row: kind, name and description, then the price, or "Owned" once bought.
-static func row_text(r: Resource, owned: bool) -> String:
-	var text := "%s: %s" % ["Weapon" if r is WeaponDef else "Drill", r.get("display_name")]
+## A primary says what a click does: buy and equip, equip, or that it is already equipped.
+static func row_text(r: Resource, owned: bool, equipped := false) -> String:
+	var kind := "Drill"
+	if r is WeaponDef:
+		kind = "Primary" if ShopCatalog.is_primary(r) else "Weapon"
+	var text := "%s: %s" % [kind, r.get("display_name")]
 	var description: String = r.get("description")
 	if description != "":
 		text += " (%s)" % description.split("\n")[0]
-	return text + ("   Owned" if owned else "   Unlock for chests   Cost %d" % ShopCatalog.cost(r))
+	if not ShopCatalog.is_primary(r):
+		return text + ("   Owned" if owned else "   Unlock for chests   Cost %d" % ShopCatalog.cost(r))
+	if equipped:
+		return text + "   Equipped"
+	return text + ("   Owned   Equip" if owned else "   Buy and equip   Cost %d" % ShopCatalog.cost(r))
 
 
 func _buy(i: int) -> void:
 	if i < 0 or i >= _items.size():
 		return
-	if Save.unlock(_items[i]):
+	var item := _items[i]
+	# An owned primary is equipped; a primary bought here is equipped straight away.
+	if ShopCatalog.is_primary(item) and Save.is_unlocked(item):
+		if Save.equip_primary(item):
+			_refresh()
+	elif Save.unlock(item):
+		if ShopCatalog.is_primary(item):
+			Save.equip_primary(item)
 		_refresh()
 
 

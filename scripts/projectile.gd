@@ -15,6 +15,8 @@ var _travelled := 0.0
 ## Set for a shot from a turret (#111): an enemy it hits starts chasing the shooter, and the shot
 ## stops at barriers without damaging them (only the player can break barriers).
 var shooter: Node2D
+## Placeholder look: the firing weapon's color (WeaponDef.color).
+var color := Color(1.0, 0.9, 0.4)
 
 
 func setup(ground: Terrain, from: Vector2, direction: Vector2, shot_speed: float, shot_damage: float) -> void:
@@ -57,4 +59,4 @@ func _hit_something() -> bool:
 
 
 func _draw() -> void:
-	draw_circle(Vector2.ZERO, RADIUS, Color(1.0, 0.9, 0.4))
+	draw_circle(Vector2.ZERO, RADIUS, color)

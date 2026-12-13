@@ -44,9 +44,10 @@ func _test_catalog() -> void:
 	check("every secondary is for sale, the flamethrower too", sale.has(flame)
 		and sale.has(bomb) and sale.has(load("res://data/weapons/turret.tres")))
 	check("drill upgrades are for sale", sale.has(dig))
-	check("primaries are not sold here", not ShopCatalog.all().has(gun))
+	check("the starter primary is listed but costs nothing", ShopCatalog.all().has(gun) and ShopCatalog.cost(gun) == 0)
 	check("keys are prefixed by kind", ShopCatalog.key(bomb) == "weapon/bomb" and ShopCatalog.key(dig) == "drill/dig_power")
-	check("every item for sale has a price", sale.all(func(r: Resource) -> bool: return ShopCatalog.cost(r) > 0))
+	check("every item for sale has a price, starters aside",
+		sale.all(func(r: Resource) -> bool: return ShopCatalog.is_starter(r) or ShopCatalog.cost(r) > 0))
 	var keys := {}
 	for r in ShopCatalog.all():
 		keys[ShopCatalog.key(r)] = true
@@ -66,7 +67,8 @@ func _test_buying() -> void:
 	check("bomb now unlocked", s.is_unlocked(bomb))
 	s.money = 1000
 	check("can't buy twice", not s.unlock(bomb) and s.money == 1000)
-	check("can't buy something the shop doesn't sell", not s.unlock(load("res://data/weapons/basic_gun.tres")) and s.money == 1000)
+	check("can't buy the starter primary, already owned", not s.unlock(load("res://data/weapons/basic_gun.tres")) and s.money == 1000)
+	check("can't buy something the shop doesn't sell", not s.unlock(WeaponCatalog.all()[0].behavior) and s.money == 1000)
 	s.free()
 
 

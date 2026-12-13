@@ -96,7 +96,8 @@ func _ready() -> void:
 	add_child(_chest_menu)
 	_chest_rng.randomize()
 	_pause_menu = PauseMenu.new()
-	_pause_menu.quit.connect(_on_pause_quit)
+	_pause_menu.back_to_surface.connect(_abandon_run.bind("res://scenes/surface.tscn"))
+	_pause_menu.quit.connect(_abandon_run.bind("res://scenes/start_menu.tscn"))
 	add_child(_pause_menu)
 	_connect_sounds()
 	_update_hud()
@@ -257,12 +258,13 @@ func _end_run(title: String, died: bool) -> void:
 	_results.show_results(RunSummary.build_text(title, stats, _gem_value, lost, Save.money, died))
 
 
-## Quit from the pause menu abandons the run: back to the hub with nothing saved. It skips _end_run
-## on purpose, since Save.bank() there is the only place a run writes to the save.
-func _on_pause_quit() -> void:
+## The pause menu's Back to Surface (to the hub) and Quit (to the start menu, #129) abandon the run
+## with nothing saved. They skip _end_run on purpose, since Save.bank() there is the only place a
+## run writes to the save.
+func _abandon_run(scene: String) -> void:
 	_ended = true
 	get_tree().paused = false
-	get_tree().change_scene_to_file("res://scenes/surface.tscn")
+	get_tree().change_scene_to_file(scene)
 
 
 func _on_retry() -> void:

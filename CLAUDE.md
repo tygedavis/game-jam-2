@@ -8,7 +8,7 @@
 - Sound effects: call `Sfx.play(&"name")` with a name from `data/sfx_library.tres` (how to add one: README "Sound effects"). Never assign an audio player's `stream` after it enters the tree (breaks the headless CI guard).
 - Game vision and design decisions: `docs/game-design.md` (read before designing features; keep it updated).
 - Current work plan: `docs/prototype-plan.md`.
-- Layout: `scenes/`, `scripts/`, `assets/`, `addons/`. Main scene: `res://scenes/surface.tscn` (hub); a run is `res://scenes/main.tscn`.
+- Layout: `scenes/`, `scripts/`, `assets/`, `addons/`. Main scene: `res://scenes/start_menu.tscn` (title screen), which leads to `res://scenes/surface.tscn` (hub); a run is `res://scenes/main.tscn`.
 
 ## Git workflow
 - Two long-lived branches: `develop` (integration, where all work lands) and `main` (release).

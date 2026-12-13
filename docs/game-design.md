@@ -1,6 +1,6 @@
 # Game Design: Vision
 
-Working title: TBD. Jam theme: **"Deeper and Deeper"**.
+Title: **Dover**. Jam theme: **"Deeper and Deeper"**.
 
 This is a self-imposed jam. Two people are learning game development: one is primarily the developer, the other primarily story and art (either can help in the other area). Favor simple, finishable, well-structured work over ambitious scope. Use placeholder shapes until the art arrives; code must not depend on final art.
 
@@ -67,13 +67,14 @@ A 2D side-view roguelite with weapon chests found buried in the ground. You play
 ### Run end and death
 - A run ends when the player chooses to return to the surface, or when they die.
 - **Voluntary return:** dig back up to the ground line (after having been underground) and a "Return to the surface?" prompt opens; Space confirms, Esc or the Keep digging button declines and the run continues. It reopens only after the drill goes underground again. There is no fee or delay: the cost is the trip back up while burrowers chase you. Returning keeps all loot.
-- **Pause menu:** Esc during a dig run pauses the game and opens a menu with **Resume** (or Esc again) and **Quit**. Quit abandons the run and goes back to the hub with nothing saved: no gems banked, no results screen. The menu deliberately has no option that ends the run and keeps loot; the only way home with your gems is driving back up. Music keeps playing while paused. There is no pausing on the surface. Esc still declines the return prompt and closes the dev panel first, and does nothing on the results screen. Volume control will join the menu after the sound effects system lands.
+- **Pause menu:** Esc during a dig run pauses the game and opens a menu with **Resume** (or Esc again), **Back to Surface** and **Quit**. Both leaving options abandon the run with nothing saved (no gems banked, no results screen): Back to Surface goes to the hub, Quit goes to the start menu (#129). The menu deliberately has no option that ends the run and keeps loot; the only way home with your gems is driving back up. Music keeps playing while paused. Esc on the surface opens the same menu with only **Resume** and **Quit** (to the start menu), music still playing; the shop and dev panel keep their own Esc. Esc still declines the return prompt and closes the dev panel first, and does nothing on the results screen. Volume control will join the menu after the sound effects system lands.
 - **Ground line is a ceiling:** in a run the drill never rises above the ground line into the sky, and it can't drive sideways along it either: from the ground line the only way to go is down, so moving anywhere means digging (this holds at the start of a run, after declining the prompt, and with dev noclip).
 - **Death:** the player loses 25% of the run's total value (gems and barrier payouts, rounded down; `death_loss_fraction` on `Main`) and banks the rest. Never a full wipe.
 - Both endings show a run summary; the bottom of it shows what was earned versus what is kept (`Earned`, `Lost` on death only, `You keep`, `Banked`).
 
 ### The surface (hub)
 - The area above ground works like a main menu you can walk around in. It is the game's home base, not a run.
+- **Start menu (#129):** the game launches on a small title screen in front of the hub (`scenes/start_menu.tscn`, the main scene), not a replacement for it. Plain "Dover" title text for now (a sprite comes later) and no music. Buttons: **Continue** (only shown when the save has money or shop unlocks; loads the hub), **New Game** (asks before erasing an existing save, then loads the hub with an empty wallet), **Fullscreen** (toggle, not saved between launches) and **Quit** (closes the game). Keyboard first: the first button has focus, arrows/Tab move, Space/Enter press, Esc cancels the New Game confirm. Returning from a run (driving up, death, Back to Surface) lands on the hub; the pause menu's Quit (in a run or on the surface) goes to the start menu. Volume joins the Sfx work (#77), in a settings panel to be shared with the pause menu.
 - It contains the **drill vehicle**: the dog gets into it to start a run. Starting the descent is when the run actually begins. On the surface the dog is on foot; in a run the dog is in the drill.
 - It contains the owner (below) and room for other things we add later (cosmetics, story beats, etc.).
 - Returning from a run puts the player back here.

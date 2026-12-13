@@ -1,7 +1,8 @@
 extends SceneTree
 ## Headless tests for the Esc pause menu on the real run scene (issue #100): Esc opens and closes
 ## it, focus and keyboard navigation, it never steals Esc from the return prompt, the dev panel or
-## the results screen, music keeps playing, and Quit saves nothing. Driven by real key events.
+## the results screen, music keeps playing, and Back to Surface and Quit (to the start menu, #129)
+## save nothing. Driven by real key events.
 ## Run: godot --headless --path . --script tests/pause_menu_test.gd
 
 var _failed := false
@@ -29,7 +30,8 @@ func _init() -> void:
 	await test_dev_panel_on_top_keeps_paused()
 	await test_music_keeps_playing()
 	await test_click_delay()
-	await test_quit_saves_nothing()
+	await test_leave_saves_nothing("back", "res://scenes/surface.tscn")
+	await test_leave_saves_nothing("quit", "res://scenes/start_menu.tscn")
 	_save.exit_sandbox()
 	paused = false
 	quit(1 if _failed else 0)
@@ -91,7 +93,10 @@ func test_resume_button_and_focus() -> void:
 	await _tap(KEY_ESCAPE)
 	_check("focus: Resume focused on open", root.gui_get_focus_owner() == menu._resume_button)
 	await _tap(KEY_TAB)
-	_check("focus: Tab moves to Quit", root.gui_get_focus_owner() == menu._quit_button)
+	_check("focus: Tab moves to Back to Surface", root.gui_get_focus_owner() == menu._surface_button)
+	await _tap(KEY_DOWN)
+	_check("focus: Down moves to Quit", root.gui_get_focus_owner() == menu._quit_button)
+	await _tap(KEY_UP)
 	await _tap(KEY_UP)
 	_check("focus: Up moves back to Resume", root.gui_get_focus_owner() == menu._resume_button)
 	var resumed := [0]
@@ -101,7 +106,7 @@ func test_resume_button_and_focus() -> void:
 	await _tap(KEY_ESCAPE)
 	await _tap(KEY_SPACE)
 	_check("Space on Resume closes and unpauses", not menu.visible and not paused)
-	_check("menu has exactly two buttons (Resume, Quit)", _buttons(menu).size() == 2)
+	_check("menu has exactly three buttons (Resume, Back to Surface, Quit)", _buttons(menu).size() == 3)
 	await _finish(main)
 
 
@@ -199,7 +204,9 @@ func test_click_delay() -> void:
 	await _finish(main)
 
 
-func test_quit_saves_nothing() -> void:
+## Back to Surface ("back") and Quit ("quit") both abandon the run with nothing saved; they differ
+## only in where they go.
+func test_leave_saves_nothing(which: String, scene: String) -> void:
 	var main := await _run()
 	var before: int = _save.money
 	var gem: GemDef = GemDef.new()
@@ -207,20 +214,17 @@ func test_quit_saves_nothing() -> void:
 	gem.value = 50
 	main._on_gem_collected(gem)
 	main._on_gem_collected(gem)
-	_check("quit: gems collected this run", main._gem_value == 100)
+	_check(which + ": gems collected this run", main._gem_value == 100)
 	await _tap(KEY_ESCAPE)
-	main._pause_menu._quit_button.pressed.emit()
-	_check("quit: wallet unchanged (bank never called)", _save.money == before)
-	_check("quit: results screen never shown", not main._results.visible)
-	_check("quit: tree unpaused", not paused)
+	var button: Button = main._pause_menu._surface_button if which == "back" else main._pause_menu._quit_button
+	button.pressed.emit()
+	_check(which + ": wallet unchanged (bank never called)", _save.money == before)
+	_check(which + ": results screen never shown", not main._results.visible)
+	_check(which + ": tree unpaused", not paused)
 	await process_frame
 	await process_frame
-	_check("quit: surface scene loaded", current_scene != null and current_scene.scene_file_path == "res://scenes/surface.tscn")
-	var layers := current_scene.find_children("*", "CanvasLayer", true, false)
-	_check("quit: no pause menu on the surface", layers.all(func(n: Node) -> bool: return not (n is PauseMenu)))
-	await _tap(KEY_ESCAPE)
-	_check("surface: Esc does not pause", not paused)
-	_check("quit: wallet still unchanged after the scene change", _save.money == before)
+	_check(which + ": loads " + scene, current_scene != null and current_scene.scene_file_path == scene)
+	_check(which + ": wallet still unchanged after the scene change", _save.money == before)
 	if is_instance_valid(main):
 		main.queue_free()
 	await process_frame

@@ -169,7 +169,7 @@ func _test_fuel() -> void:
 	d.queue_free()
 
 
-## The temporary flame visual matches the damage cone and stops shortly after firing ends.
+## The flame visual matches the damage cone and stops shortly after firing ends.
 func _test_effect() -> void:
 	var t := _terrain()
 	var d := _drill(t, Vector2(16, 208))
@@ -181,6 +181,10 @@ func _test_effect() -> void:
 		return
 	check("particles spread over the cone", is_equal_approx(effect.particles.spread, 25.0))
 	check("particles reach the range", is_equal_approx(effect.particles.initial_velocity_min * FlameEffect.LIFETIME, 120.0))
+	check("fireballs use the flame sheet", effect.particles.texture == FlameEffect.SHEET)
+	check("fireballs face the aim", is_zero_approx(effect.particles.angle_min))
+	w.behavior.fire(d, w, Vector2.DOWN, 0.016)
+	check("fireballs turn with the aim", is_equal_approx(effect.particles.angle_min, 90.0))
 	w.behavior.fire(d, w, Vector2.RIGHT, 0.016)
 	check("one effect per drill", d.get_children().filter(func(c): return c is FlameEffect).size() == 1)
 	for i in 20:

@@ -3,6 +3,7 @@ extends CanvasLayer
 ## Pause menu for dig runs (issue #100). The run opens it on Esc; Esc or Resume closes it. Back to
 ## Surface and Quit both abandon the run (Quit goes to the start menu, #129). The menu only pauses
 ## and unpauses; the owner decides what leaving does from the signals, like the return prompt.
+## The surface hub uses it too, without the run-only parts (in_run = false): Resume and Quit only.
 
 signal resumed
 signal back_to_surface
@@ -13,6 +14,10 @@ signal quit
 ## delay: the player opened this menu on purpose, and with the prompt's 750 ms a quick click on
 ## Resume was swallowed, so Resume seemed to need two clicks.
 const MOUSE_DELAY_MSEC := 250
+
+## False on the surface: there is no run to lose, so no Back to Surface button and no warning.
+## Set before adding the menu to the tree.
+var in_run := true
 
 var _resume_button: Button
 var _surface_button: Button
@@ -53,6 +58,8 @@ func _ready() -> void:
 	_surface_button.text = "Back to Surface"
 	_surface_button.pressed.connect(_leave.bind(back_to_surface))
 	col.add_child(_surface_button)
+	lost.visible = in_run
+	_surface_button.visible = in_run
 	_quit_button = Button.new()
 	_quit_button.text = "Quit to Title"
 	_quit_button.pressed.connect(_leave.bind(quit))

@@ -24,6 +24,7 @@ var _prompt: Label
 var _owner_prompt: Label
 var _money: Label
 var _shop: ShopMenu
+var _pause_menu: PauseMenu
 var _ground_color: Color = load("res://data/terrain_profile.tres").color_for_layer(0)
 
 @onready var _dog: Sprite2D = $Dog
@@ -53,6 +54,13 @@ func _ready() -> void:
 	add_child(layer)
 	_shop = ShopMenu.new()
 	add_child(_shop)
+	# Esc pauses on the surface too, with Resume and Quit (to the start menu) only (#129).
+	_pause_menu = PauseMenu.new()
+	_pause_menu.in_run = false
+	_pause_menu.quit.connect(_quit_to_title)
+	add_child(_pause_menu)
+	# Music keeps playing while paused, like in a run.
+	$AudioStreamPlayer.process_mode = Node.PROCESS_MODE_ALWAYS
 
 
 func _process(delta: float) -> void:
@@ -80,6 +88,12 @@ func _process(delta: float) -> void:
 func _unhandled_input(event: InputEvent) -> void:
 	if _shop.visible or not (event is InputEventKey) or not event.pressed or event.echo:
 		return
+	# Runs only while unpaused (this node stops when paused), so Esc can't reopen the menu or open it
+	# over the dev panel; the shop and the dev panel take their Esc first in _input.
+	if event.physical_keycode == KEY_ESCAPE:
+		get_viewport().set_input_as_handled()
+		_pause_menu.open()
+		return
 	if event.physical_keycode != KEY_SPACE:
 		return
 	# Space is always the interaction button.
@@ -87,6 +101,11 @@ func _unhandled_input(event: InputEvent) -> void:
 		get_tree().change_scene_to_file(RUN_SCENE)
 	elif _near_owner():
 		_shop.open()
+
+
+func _quit_to_title() -> void:
+	get_tree().paused = false
+	get_tree().change_scene_to_file("res://scenes/start_menu.tscn")
 
 
 ## Swaps the dog between its idle pose and its walk cycle (AutoSprite plays the walk frames).

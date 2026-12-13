@@ -6,7 +6,7 @@ extends CanvasLayer
 ## for now (art comes later) and no music.
 
 const SURFACE_SCENE := "res://scenes/surface.tscn"
-const TITLE := "Deeper and Deeper"
+const TITLE := "Dover"
 
 var _continue_button: Button
 var _new_game_button: Button
@@ -113,6 +113,7 @@ func _unhandled_input(event: InputEvent) -> void:
 func _column(parent: Node) -> VBoxContainer:
 	var col := VBoxContainer.new()
 	col.add_theme_constant_override("separation", 20)
+	col.custom_minimum_size.x = 280
 	parent.add_child(col)
 	return col
 

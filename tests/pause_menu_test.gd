@@ -224,10 +224,6 @@ func test_leave_saves_nothing(which: String, scene: String) -> void:
 	await process_frame
 	await process_frame
 	_check(which + ": loads " + scene, current_scene != null and current_scene.scene_file_path == scene)
-	var layers := current_scene.find_children("*", "CanvasLayer", true, false)
-	_check(which + ": no pause menu after leaving", layers.all(func(n: Node) -> bool: return not (n is PauseMenu)))
-	await _tap(KEY_ESCAPE)
-	_check(which + ": Esc does not pause after leaving", not paused)
 	_check(which + ": wallet still unchanged after the scene change", _save.money == before)
 	if is_instance_valid(main):
 		main.queue_free()

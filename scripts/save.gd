@@ -42,6 +42,14 @@ func unlock(r: Resource) -> bool:
 	return true
 
 
+## New Game (#129): forgets the wallet and everything bought, and saves that. In the sandbox it
+## only clears the sandbox session (nothing is written), like every other change there.
+func reset() -> void:
+	money = 0
+	unlocked = []
+	save_game()
+
+
 func bank(amount: int) -> void:
 	money += amount
 	save_game()

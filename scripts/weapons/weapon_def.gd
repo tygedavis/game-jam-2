@@ -23,6 +23,9 @@ const SLOT_SECONDARY := 1
 @export var unlock_cost := 150
 ## A secondary's upgrade paths (#59), usually two. Empty means it has no upgrades yet.
 @export var upgrade_paths: Array[UpgradePath] = []
+## Sound played each time it fires: a name from data/sfx_library.tres (see README "Sound effects").
+## Give a weapon its own sound by adding a library entry and naming it here. Empty is silent.
+@export var fire_sound: StringName = &"shoot"
 ## Placeholder visuals, also the HUD meter color.
 @export var color := Color(1.0, 0.9, 0.4)
 

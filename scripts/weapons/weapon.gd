@@ -30,12 +30,14 @@ func damage(drill: Drill) -> float:
 	return drill.attack_damage if def.scales_with_drill_stats else def.damage
 
 
-## Call every physics frame. `aim` must be non-zero.
-func update(drill: Drill, delta: float, wants_fire: bool, aim: Vector2) -> void:
+## Call every physics frame. `aim` must be non-zero. Returns true if the weapon fired this frame.
+func update(drill: Drill, delta: float, wants_fire: bool, aim: Vector2) -> bool:
 	if def.scales_with_drill_stats and limiter is CooldownLimiter:
 		(limiter as CooldownLimiter).interval = drill.attack_interval
 	if limiter.update(delta, wants_fire):
 		behavior.fire(drill, self, aim, delta)
+		return true
+	return false
 
 
 ## True if this weapon has upgrade paths at all.

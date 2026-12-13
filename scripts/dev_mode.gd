@@ -9,11 +9,13 @@ signal changed
 const PANEL_PATH := "res://scripts/dev/dev_panel.gd"
 ## Status order and labels, for status_text().
 const _LABELS := [[&"invincible", "invincible"], [&"noclip", "noclip"],
-	[&"infinite_money", "money"], [&"spawning_paused", "no-spawn"]]
+	[&"infinite_money", "money"], [&"spawning_paused", "no-spawn"], [&"show_chests", "chests"]]
 
 var invincible := false
 var noclip := false
 var spawning_paused := false
+## Draws buried secondary weapon chests (#60) through the dirt, for testing chests.
+var show_chests := false
 ## Shows the dev panel's performance overlay. A viewing aid, not a cheat, so not in _LABELS.
 var perf_overlay := false
 ## Set through set_infinite_money(), which also starts or ends the save sandbox.

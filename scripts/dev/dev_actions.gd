@@ -30,22 +30,44 @@ static func skip_layer(run: Node, direction: int) -> bool:
 	return true
 
 
-## Gives one stack of an upgrade item, the same way picking it up from the ground does (so the
-## run's HUD and caps stay right). Returns false at the stack cap.
-static func give_item(run: Node, def: UpgradeItemDef) -> bool:
-	if not is_instance_valid(run):
-		return false
-	var before: int = run.drill.stacks_of(def)
-	run.terrain.upgrade_collected.emit(def)
-	return run.drill.stacks_of(def) > before
-
-
 ## Equips a weapon on the run's drill, in the slot its def names. Returns false if there is no run.
 static func equip_weapon(run: Node, def: WeaponDef) -> bool:
 	if not is_instance_valid(run):
 		return false
 	run.drill.equip(def)
 	return true
+
+
+## What the secondary can take next, for the dev panel: every path before one is chosen, then every
+## pool upgrade still under its cap (not a random draw, so any upgrade can be tested) and the other
+## paths to switch to. Empty when there is no run or no secondary.
+static func upgrade_options(run: Node) -> Array[Resource]:
+	var out: Array[Resource] = []
+	if not is_instance_valid(run) or run.drill.secondary == null:
+		return out
+	var weapon: Weapon = run.drill.secondary
+	if weapon.path == null:
+		out.assign(weapon.def.upgrade_paths)
+	else:
+		out.assign(weapon.available_upgrades())
+		out.append_array(weapon.other_paths())
+	return out
+
+
+## Applies a path or upgrade to the run's secondary, the same way a chest will. Returns false if it
+## did not apply.
+static func upgrade_secondary(run: Node, pick: Resource) -> bool:
+	if not is_instance_valid(run) or run.drill.secondary == null:
+		return false
+	return run.drill.secondary.apply(pick)
+
+
+## Gives the run's drill one stack of a drill upgrade, the same way a chest does (#124). Returns
+## false with no run or at the upgrade's cap.
+static func upgrade_drill(run: Node, upgrade: DrillUpgrade) -> bool:
+	if not is_instance_valid(run):
+		return false
+	return run.drill.apply_upgrade(upgrade)
 
 
 ## Removes every enemy (not counted as kills). Returns how many.

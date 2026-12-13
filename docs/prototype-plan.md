@@ -22,7 +22,7 @@ Each was playable and committed on its own.
 1. **Drill and terrain** (done). Destructible dirt grid; drill that moves and steers in side view.
 2. **Auto-attack is dig** (done). Timer-based attack in the facing direction shared by digging and fighting (damage, interval). Tile HP by depth layer, so deeper ground soft-blocks the drill.
 3. **Burrowing enemy** (done). `EnemyDef`-driven burrower spawns off screen, tunnels toward the drill, deals contact damage, takes damage from the player's shots. Player has HP.
-4. **Map upgrade items** (done; replaced the XP level-up choice). `UpgradeItemDef`s are buried in the dirt; breaking the tile adds a stack of a percentage buff for the run (attack damage, attack speed, move speed).
+4. **Map upgrade items** (done; replaced the XP level-up choice). `UpgradeItemDef`s are buried in the dirt; breaking the tile adds a stack of a percentage buff for the run (attack damage, attack speed, move speed). Removed in #124: chests replace them.
 5. **Gems and depth** (done). Buried `GemDef`s (rarer and more valuable deeper), depth and gem HUD, results screen on death.
 6. **Stretch**
    - Minimal surface scene with a start prompt (done).

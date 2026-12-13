@@ -31,8 +31,9 @@ func _init() -> void:
 	await test_skip_down_from_layer_one()
 	await test_skip_up()
 	await test_skip_up_at_surface()
-	await test_give_item()
 	await test_equip_weapon()
+	await test_upgrade_secondary()
+	await test_upgrade_drill()
 	await test_kill_enemies()
 	await test_spawning_paused()
 	_dev.set_flag(&"spawning_paused", false)
@@ -140,19 +141,6 @@ func test_skip_up_at_surface() -> void:
 	await _finish(main)
 
 
-func test_give_item() -> void:
-	var main := await _main()
-	var def: UpgradeItemDef = main.catalog.items[0]
-	_check("give: first stack accepted", DevActions.give_item(main, def))
-	_check("give: drill holds one stack", main.drill.stacks_of(def) == 1)
-	_check("give: the run's own bookkeeping saw it", main._upgrades.has(def.id()))
-	for i in def.max_stacks - 1:
-		DevActions.give_item(main, def)
-	_check("give: stops at the stack cap", not DevActions.give_item(main, def) \
-		and main.drill.stacks_of(def) == def.max_stacks)
-	await _finish(main)
-
-
 func test_equip_weapon() -> void:
 	var main := await _main()
 	var flame: WeaponDef = load("res://data/weapons/flamethrower.tres")
@@ -161,6 +149,36 @@ func test_equip_weapon() -> void:
 	_check("equip: primary untouched", main.drill.primary.def.id() == "basic_gun")
 	await _finish(main)
 	_check("equip: no run is refused", not DevActions.equip_weapon(null, flame))
+
+
+func test_upgrade_secondary() -> void:
+	var Fixtures := preload("res://tests/fixtures/upgrade_fixtures.gd")
+	var main := await _main()
+	_check("upgrade: no secondary, no options", DevActions.upgrade_options(main).is_empty())
+	var def: WeaponDef = Fixtures.def()
+	DevActions.equip_weapon(main, def)
+	var options := DevActions.upgrade_options(main)
+	_check("upgrade: first options are the paths", options.size() == 2 and options[0] is UpgradePath)
+	_check("upgrade: choosing a path applies", DevActions.upgrade_secondary(main, options[0]))
+	_check("upgrade: the drill's secondary has the path", main.drill.secondary.path == def.upgrade_paths[0])
+	options = DevActions.upgrade_options(main)
+	var expected: Array[Resource] = []
+	expected.assign(def.upgrade_paths[0].pool)
+	expected.append(def.upgrade_paths[1])
+	_check("upgrade: then every uncapped pool upgrade and the other path", options == expected)
+	_check("upgrade: a pool upgrade applies", DevActions.upgrade_secondary(main, options[0]))
+	await _finish(main)
+	_check("upgrade: no run is refused", not DevActions.upgrade_secondary(null, def.upgrade_paths[0]))
+
+
+func test_upgrade_drill() -> void:
+	var main := await _main()
+	var upgrade: DrillUpgrade = load("res://data/drill_upgrades/dig_power.tres")
+	var power: float = main.drill.dig_power()
+	_check("drill upgrade: accepted during a run", DevActions.upgrade_drill(main, upgrade))
+	_check("drill upgrade: dig power went up", main.drill.dig_power() > power)
+	await _finish(main)
+	_check("drill upgrade: no run is refused", not DevActions.upgrade_drill(null, upgrade))
 
 
 func test_kill_enemies() -> void:

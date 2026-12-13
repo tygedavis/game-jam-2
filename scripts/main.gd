@@ -8,8 +8,6 @@ const SPAWN := Vector2(Terrain.TILE * 0.5, -12.0)
 
 ## Enemy types that can spawn. Edit in main.tscn.
 @export var enemy_defs: Array[EnemyDef] = []
-## Every upgrade item; those unlocked at the shop can spawn in the ground.
-@export var catalog: ItemCatalog
 @export var spawn_interval := 2.0
 @export var max_enemies := 25
 ## Spawn distance from the player, in pixels (just off screen).
@@ -23,6 +21,8 @@ const SPAWN := Vector2(Terrain.TILE * 0.5, -12.0)
 ## Share of the run's total value lost when the player dies (0.25 = a quarter). A voluntary
 ## return to the surface keeps everything.
 @export_range(0.0, 1.0, 0.01) var death_loss_fraction := 0.25
+## HP restored by one healing pickup (how often they spawn is Terrain.heal_chance).
+@export var heal_amount := 25.0
 
 @onready var terrain: Terrain = $Terrain
 @onready var drill: Drill = $Drill
@@ -31,17 +31,20 @@ const SPAWN := Vector2(Terrain.TILE * 0.5, -12.0)
 var _spawn_timer := 0.0
 var _hud: Label
 var _gem_hud: GemCounter
-var _upgrades_hud: Label
 var _results: ResultsScreen
 var _return_prompt: ReturnPrompt
 var _pause_menu: PauseMenu
+var _chest_menu: ChestMenu
+## The chest being opened and what it offers, while the chest menu is up.
+var _chest_offer: ChestOffer
+var _chest_rng := RandomNumberGenerator.new()
+var _chests_opened := 0
 var _gate := SurfaceGate.new()
 var _ended := false
 var _max_row := 0
 var _kills := 0
 var _gems := {} # display_name -> count
 var _gem_value := 0
-var _upgrades := {} # upgrade item id -> {"name": display_name, "stacks": held this run}
 var _barriers_broken := 0
 var _barrier_money := 0
 
@@ -49,14 +52,17 @@ var _barrier_money := 0
 func _ready() -> void:
 	DevMode.run = self
 	drill.terrain = terrain
-	# Only unlocked upgrade items can be found in the ground.
-	var pool: Array[UpgradeItemDef] = []
-	for def in catalog.items:
-		if Save.is_unlocked(def):
-			pool.append(def)
-	terrain.upgrade_defs = pool
+	_sync_dev_view()
+	DevMode.changed.connect(_sync_dev_view)
 	_spawn_timer = spawn_cooloff
-	drill.capture_baseline()
+	# No chests at all until something is bought at the shop (#61, Tyge's PR #126 review).
+	# A bought primary doesn't count: chests never offer primaries.
+	if not ShopCatalog.chest_items().any(Save.is_unlocked):
+		terrain.chest_chance = 0.0
+	# The primary chosen at the shop (#58); the drill keeps its default when none is.
+	var primary := Save.equipped_primary()
+	if primary != null:
+		drill.equip(primary)
 	drill.hp = drill.max_hp
 	drill.position = SPAWN
 	camera.position = drill.position
@@ -64,14 +70,13 @@ func _ready() -> void:
 	terrain.set_view(Rect2(camera.position - get_viewport_rect().size * 0.5, get_viewport_rect().size))
 	drill.died.connect(_on_player_died)
 	var layer := CanvasLayer.new()
-	# One HUD line: HP and depth, the gem counter (its own label so it can pulse), held upgrades.
+	# One HUD line: HP and depth, and the gem counter (its own label so it can pulse).
 	var hud_row := HBoxContainer.new()
 	hud_row.position = Vector2(12, 8)
 	hud_row.add_theme_constant_override("separation", 32)
 	_hud = Label.new()
 	_gem_hud = GemCounter.new()
-	_upgrades_hud = Label.new()
-	for label in [_hud, _gem_hud, _upgrades_hud]:
+	for label in [_hud, _gem_hud]:
 		hud_row.add_child(label)
 	layer.add_child(hud_row)
 	var meter := WeaponMeter.new()
@@ -80,7 +85,6 @@ func _ready() -> void:
 	meter.position = Vector2(12, get_viewport_rect().size.y - 48.0)
 	add_child(layer)
 	terrain.gem_broken.connect(_on_gem_broken)
-	terrain.upgrade_collected.connect(_on_upgrade_collected)
 	terrain.barrier_broken.connect(_on_barrier_broken)
 	var effects := BarrierEffects.new()
 	add_child(effects)
@@ -94,11 +98,39 @@ func _ready() -> void:
 	_return_prompt.confirmed.connect(_on_return_confirmed)
 	_return_prompt.declined.connect(_on_return_declined)
 	add_child(_return_prompt)
+	_chest_menu = ChestMenu.new()
+	_chest_menu.picked.connect(_on_chest_picked)
+	add_child(_chest_menu)
+	_chest_rng.randomize()
 	_pause_menu = PauseMenu.new()
-	_pause_menu.quit.connect(_on_pause_quit)
+	_pause_menu.back_to_surface.connect(_abandon_run.bind("res://scenes/surface.tscn"))
+	_pause_menu.quit.connect(_abandon_run.bind("res://scenes/start_menu.tscn"))
 	add_child(_pause_menu)
+	_connect_sounds()
 	_update_hud()
 	Reticle.apply()
+
+
+## Applies dev-mode viewing aids to this run (buried chests shown through the dirt).
+func _sync_dev_view() -> void:
+	terrain.reveal_buried_chests = DevMode.show_chests
+
+
+## Every gameplay sound effect in the run, in one place. Names are entries in data/sfx_library.tres;
+## a sound with no clips yet is silent, so new hooks can go in before the audio exists.
+func _connect_sounds() -> void:
+	terrain.tile_broken.connect(func(_cell: Vector2i) -> void: Sfx.play(&"dirt_break"))
+	terrain.gem_broken.connect(func(_def: GemDef, _at: Vector2) -> void: Sfx.play(&"gem_break"))
+	terrain.barrier_hit.connect(func(_layer: int, _fraction: float, _at: Vector2) -> void: Sfx.play(&"barrier_hit"))
+	terrain.barrier_broken.connect(func(_layer: int, _payout: int, _at: Vector2) -> void: Sfx.play(&"barrier_break"))
+	drill.weapon_fired.connect(_on_weapon_fired)
+	drill.hurt.connect(func() -> void: Sfx.play(&"player_hurt"))
+
+
+## Each weapon names its own sound (WeaponDef.fire_sound, "shoot" by default).
+func _on_weapon_fired(def: WeaponDef) -> void:
+	if def.fire_sound != &"":
+		Sfx.play(def.fire_sound)
 
 
 func _exit_tree() -> void:
@@ -119,6 +151,9 @@ func _process(delta: float) -> void:
 	_update_hud()
 	if not _ended and _gate.update(terrain.world_to_cell(drill.position).y):
 		_return_prompt.open()
+	elif not _ended and not get_tree().paused:
+		_check_heal()
+		_check_chest()
 #underground music start
 	if $Undergroundmusic.playing == false:
 		$Undergroundmusic.play()
@@ -132,6 +167,45 @@ func _unhandled_input(event: InputEvent) -> void:
 	if event.physical_keycode == KEY_ESCAPE:
 		get_viewport().set_input_as_handled()
 		_pause_menu.open()
+
+
+## Opens a dug-out chest the drill is touching (#60): marks it opened and shows its offer.
+func _check_chest() -> void:
+	var cell = terrain.chest_touching(drill.rect())
+	if cell == null:
+		return
+	terrain.open_chest(cell)
+	_chests_opened += 1
+	# Only what was bought at the shop can be offered (#61).
+	var secondaries: Array[WeaponDef] = []
+	secondaries.assign(ChestOffer.catalog_secondaries().filter(Save.is_unlocked))
+	var drill_upgrades: Array[DrillUpgrade] = []
+	drill_upgrades.assign(DrillUpgrade.all().filter(Save.is_unlocked))
+	_chest_offer = ChestOffer.build(drill.secondary, secondaries, _chest_rng, drill.available_upgrades(drill_upgrades))
+	var labels := _chest_offer.labels(drill.secondary, drill)
+	if labels.is_empty():
+		_chest_offer = null
+		return # nothing to offer (nothing unlocked beyond what the drill already has)
+	_chest_menu.open(_chest_offer.title(), labels)
+
+
+## Picks up a dug-out healing pickup the drill is touching. At full HP it is left in place for later.
+func _check_heal() -> void:
+	if drill.hp >= drill.max_hp:
+		return
+	var cell = terrain.heal_touching(drill.rect())
+	if cell == null:
+		return
+	terrain.take_heal(cell)
+	drill.heal(heal_amount)
+	Sfx.play(&"heal")
+
+
+func _on_chest_picked(index: int) -> void:
+	if _chest_offer != null:
+		_chest_offer.apply(drill, index)
+	_chest_offer = null
+	get_tree().paused = false
 
 
 func _try_spawn() -> void:
@@ -165,6 +239,7 @@ func _on_gem_collected(def: GemDef) -> void:
 	_gem_value += def.value
 	_update_hud()
 	_gem_hud.pulse()
+	Sfx.play(&"gem_collect")
 
 
 func _on_barrier_broken(_layer: int, payout: int, _at: Vector2) -> void:
@@ -173,16 +248,9 @@ func _on_barrier_broken(_layer: int, payout: int, _at: Vector2) -> void:
 	_gem_value += payout
 
 
-func _on_upgrade_collected(def: UpgradeItemDef) -> void:
-	if not drill.add_upgrade(def, Save.item_level_of(def)):
-		return
-	_upgrades[def.id()] = {"name": def.display_name, "stacks": drill.stacks_of(def)}
-	if drill.stacks_of(def) >= def.max_stacks:
-		terrain.capped_upgrade_ids[def.id()] = true
-
-
 func _on_enemy_killed(_def: EnemyDef, _at: Vector2) -> void:
 	_kills += 1
+	Sfx.play(&"enemy_die")
 
 
 func _on_player_died() -> void:
@@ -207,16 +275,17 @@ func _end_run(title: String, died: bool) -> void:
 	var lost := RunSummary.lost_amount(_gem_value, death_loss_fraction) if died else 0
 	Save.bank(_gem_value - lost)
 	var stats := {"deepest": _max_row, "layer": terrain.layer_name(_max_row), "kills": _kills,
-		"gems": _gems, "upgrades": _upgrades, "barriers": _barriers_broken, "barrier_money": _barrier_money}
+		"gems": _gems, "barriers": _barriers_broken, "barrier_money": _barrier_money}
 	_results.show_results(RunSummary.build_text(title, stats, _gem_value, lost, Save.money, died))
 
 
-## Quit from the pause menu abandons the run: back to the hub with nothing saved. It skips _end_run
-## on purpose, since Save.bank() there is the only place a run writes to the save.
-func _on_pause_quit() -> void:
+## The pause menu's Back to Surface (to the hub) and Quit (to the start menu, #129) abandon the run
+## with nothing saved. They skip _end_run on purpose, since Save.bank() there is the only place a
+## run writes to the save.
+func _abandon_run(scene: String) -> void:
 	_ended = true
 	get_tree().paused = false
-	get_tree().change_scene_to_file("res://scenes/surface.tscn")
+	get_tree().change_scene_to_file(scene)
 
 
 func _on_retry() -> void:
@@ -227,7 +296,5 @@ func _on_retry() -> void:
 func _update_hud() -> void:
 	var row := maxi(terrain.world_to_cell(drill.position).y, 0)
 	_max_row = maxi(_max_row, row)
-	var stacks := "    ".join(_upgrades.values().map(func(u: Dictionary) -> String: return "%s x%d" % [u["name"], u["stacks"]]))
 	_hud.text = "HP %d / %d    Depth %d (%s)" % [maxf(drill.hp, 0.0), drill.max_hp, row, terrain.layer_name(row)]
 	_gem_hud.show_counts(_gems.values().reduce(func(a: int, b: int) -> int: return a + b, 0), _gem_value)
-	_upgrades_hud.text = stacks

@@ -15,7 +15,7 @@ func _initialize() -> void:
 	await process_frame
 	_test_slots()
 	_test_primary_fires_projectile()
-	_test_buffs_apply_to_primary()
+	_test_primary_follows_attack_interval()
 	_test_secondary_does_not_change_dig_power()
 	_test_aim_fallback()
 	quit(1 if _failed else 0)
@@ -74,17 +74,12 @@ func _test_primary_fires_projectile() -> void:
 	check("no projectile when fire is not held", root.get_children().filter(func(n: Node) -> bool: return n is Projectile).size() == before + 1)
 
 
-func _test_buffs_apply_to_primary() -> void:
+func _test_primary_follows_attack_interval() -> void:
 	var drill := _drill()
-	var item := UpgradeItemDef.new()
-	item.property = "attack_interval"
-	item.buff_per_stack = 0.5
-	item.resource_path = "res://data/items/test_interval_item.tres"
-	drill.capture_baseline()
-	drill.add_upgrade(item, 0)
+	drill.attack_interval = 0.2
 	drill.primary.update(drill, 0.0, false, Vector2.RIGHT)
 	var cd := drill.primary.limiter as CooldownLimiter
-	check("primary cooldown follows the buffed attack interval", is_equal_approx(cd.interval, drill.attack_interval) and drill.attack_interval < 0.4)
+	check("primary cooldown follows the drill's attack interval", is_equal_approx(cd.interval, 0.2))
 
 
 func _test_secondary_does_not_change_dig_power() -> void:

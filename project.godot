@@ -11,13 +11,14 @@ config_version=5
 [application]
 
 config/name="game-jam-2"
-run/main_scene="res://scenes/surface.tscn"
+run/main_scene="res://scenes/start_menu.tscn"
 config/features=PackedStringArray("4.7", "GL Compatibility")
 config/icon="res://icon.svg"
 
 [autoload]
 
 HeadlessAudio="*res://scripts/headless_audio.gd"
+Sfx="*res://scripts/sfx.gd"
 Save="*res://scripts/save.gd"
 DevMode="*res://scripts/dev_mode.gd"
 

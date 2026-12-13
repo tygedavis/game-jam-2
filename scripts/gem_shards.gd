@@ -13,7 +13,7 @@ signal absorbed(def: GemDef)
 ## How far the shards fly out from the gem's centre, in pixels.
 @export var burst_distance := 20.0
 ## Seconds the shards circle the drill.
-@export var orbit_time := 1.0
+@export var orbit_time := 0.5
 ## Seconds at the start of the orbit spent gliding from where the burst left them onto the circle.
 @export var settle_time := 0.3
 ## Distance from the drill's centre to the circling shards, in pixels (the drill is 48x48).

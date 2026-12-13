@@ -9,7 +9,7 @@ static func lost_amount(earned: int, fraction: float) -> int:
 
 
 ## `stats` keys: deepest (int), layer (String), kills (int), gems (display_name -> count),
-## upgrades (id -> {"name", "stacks"}), barriers (int), barrier_money (int).
+## barriers (int), barrier_money (int).
 ## `money_total` is the wallet after banking. The Lost line only appears on death.
 static func build_text(title: String, stats: Dictionary, earned: int, lost: int,
 		money_total: int, died: bool) -> String:
@@ -21,13 +21,6 @@ static func build_text(title: String, stats: Dictionary, earned: int, lost: int,
 		lines.append("  (none)")
 	for name in gems:
 		lines.append("  %s x%d" % [name, gems[name]])
-	lines.append("")
-	lines.append("Upgrades found:")
-	var upgrades: Dictionary = stats["upgrades"]
-	if upgrades.is_empty():
-		lines.append("  (none)")
-	for id in upgrades:
-		lines.append("  %s x%d" % [upgrades[id]["name"], upgrades[id]["stacks"]])
 	lines.append("")
 	lines.append("Barriers broken: %d  (+%d)" % [stats["barriers"], stats["barrier_money"]])
 	lines.append("")

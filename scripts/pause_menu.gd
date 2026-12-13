@@ -1,10 +1,12 @@
 class_name PauseMenu
 extends CanvasLayer
-## Pause menu for dig runs (issue #100). The run opens it on Esc; Esc or Resume closes it. Quit
-## abandons the run. The menu only pauses and unpauses; the owner decides what quitting does from
-## the quit signal, like the return prompt.
+## Pause menu for dig runs (issue #100). The run opens it on Esc; Esc or Resume closes it. Back to
+## Surface and Quit both abandon the run (Quit goes to the start menu, #129). The menu only pauses
+## and unpauses; the owner decides what leaving does from the signals, like the return prompt.
+## The surface hub uses it too, without the run-only parts (in_run = false): Resume and Quit only.
 
 signal resumed
+signal back_to_surface
 signal quit
 
 ## Mouse clicks are ignored for this long after the menu opens, so a shot fired just as Esc is
@@ -13,7 +15,12 @@ signal quit
 ## Resume was swallowed, so Resume seemed to need two clicks.
 const MOUSE_DELAY_MSEC := 250
 
+## False on the surface: there is no run to lose, so no Back to Surface button and no warning.
+## Set before adding the menu to the tree.
+var in_run := true
+
 var _resume_button: Button
+var _surface_button: Button
 var _quit_button: Button
 var _opened_at_msec := 0
 ## True if opening the menu is what paused the game. Closing then unpauses it; if something else
@@ -43,9 +50,19 @@ func _ready() -> void:
 	_resume_button.text = "Resume (Esc)"
 	_resume_button.pressed.connect(close)
 	col.add_child(_resume_button)
+	var lost := Label.new()
+	lost.text = "Leaving loses the gems from this run."
+	lost.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	col.add_child(lost)
+	_surface_button = Button.new()
+	_surface_button.text = "Back to Surface"
+	_surface_button.pressed.connect(_leave.bind(back_to_surface))
+	col.add_child(_surface_button)
+	lost.visible = in_run
+	_surface_button.visible = in_run
 	_quit_button = Button.new()
-	_quit_button.text = "Quit (gems from this run are lost)"
-	_quit_button.pressed.connect(_quit)
+	_quit_button.text = "Quit to Title"
+	_quit_button.pressed.connect(_leave.bind(quit))
 	col.add_child(_quit_button)
 
 
@@ -72,9 +89,9 @@ func close() -> void:
 	resumed.emit()
 
 
-func _quit() -> void:
+func _leave(sig: Signal) -> void:
 	_hide()
-	quit.emit()
+	sig.emit()
 
 
 func _hide() -> void:

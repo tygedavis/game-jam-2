@@ -1,0 +1,22 @@
+[gd_resource type="Resource" script_class="WeaponDef" load_steps=5 format=3]
+
+[ext_resource type="Script" path="res://scripts/weapons/weapon_def.gd" id="1"]
+[ext_resource type="Script" path="res://scripts/weapons/spread_shot_behavior.gd" id="2"]
+[ext_resource type="Script" path="res://scripts/weapons/cooldown_limiter.gd" id="3"]
+
+[sub_resource type="Resource" id="Behavior"]
+script = ExtResource("2")
+
+[sub_resource type="Resource" id="Limiter"]
+script = ExtResource("3")
+interval = 0.55
+
+[resource]
+script = ExtResource("1")
+display_name = "Spread Gun"
+description = "Fires three shots in a fan. Slower, but good against crowds."
+damage = 7.0
+behavior = SubResource("Behavior")
+limiter = SubResource("Limiter")
+unlock_cost = 200
+color = Color(1, 0.55, 0.3, 1)

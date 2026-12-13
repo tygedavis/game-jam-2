@@ -84,6 +84,10 @@ func test_toggles_and_status() -> void:
 	_check("toggle: noclip and spawn pause flip DevMode", _dev.noclip and _dev.spawning_paused)
 	_panel.controls["noclip"].button_pressed = false
 	_panel.controls["spawning_paused"].button_pressed = false
+	_panel.controls["show_chests"].button_pressed = true
+	_check("toggle: show chests flips DevMode", _dev.show_chests)
+	_panel.controls["show_chests"].button_pressed = false
+	_check("toggle: show chests off again", not _dev.show_chests)
 
 
 func test_money_toggle() -> void:
@@ -123,9 +127,9 @@ func test_perf_overlay() -> void:
 
 func test_run_only_controls_without_a_run() -> void:
 	_panel.set_open(true)
-	_check("no run: skip, give and kill are disabled", _panel.controls["skip_down"].disabled
-		and _panel.controls["skip_up"].disabled and _panel.controls["give"].disabled
-		and _panel.controls["kill"].disabled)
+	_check("no run: skip and kill are disabled", _panel.controls["skip_down"].disabled
+		and _panel.controls["skip_up"].disabled
+		and _panel.controls["kill"].disabled and _panel.controls["upgrade"].disabled)
 	_panel.set_open(false)
 
 
@@ -135,19 +139,33 @@ func test_run_controls_with_a_run() -> void:
 	await process_frame
 	_panel.set_open(true)
 	_check("run: controls enabled", not _panel.controls["skip_down"].disabled
-		and not _panel.controls["give"].disabled)
+		and not _panel.controls["upgrade"].disabled)
 	_panel.controls["skip_down"].pressed.emit()
 	_check("run: Skip layer down breaks barrier 1", not main.terrain.barrier_alive(1))
-	var def: UpgradeItemDef = main.catalog.items[0]
-	_check("run: item list is the catalog", _panel.controls["item_list"].item_count == main.catalog.items.size())
-	_panel.controls["item_list"].select(0)
-	_panel.controls["give"].pressed.emit()
-	_check("run: Give adds a stack of the selected item", main.drill.stacks_of(def) == 1)
+	_check("run: no Give item row (drill upgrade items removed, #124)",
+		not _panel.controls.has("give") and not _panel.controls.has("item_list"))
+	var drill_list: OptionButton = _panel.controls["drill_upgrade_list"]
+	_check("run: drill upgrade list is every drill upgrade", drill_list.item_count == DrillUpgrade.all().size() and drill_list.item_count >= 1)
+	var power: float = main.drill.dig_power()
+	drill_list.select(0)
+	_panel.controls["upgrade_drill"].pressed.emit()
+	_check("run: Upgrade drill raises dig power", main.drill.dig_power() > power)
+	_check("run: the list shows the new stack count", drill_list.get_item_text(0).contains("(1/"))
 	var weapons := WeaponCatalog.all()
 	_check("run: weapon list is the weapon catalog", _panel.controls["weapon_list"].item_count == weapons.size())
 	_panel.controls["weapon_list"].select(weapons.find(load("res://data/weapons/flamethrower.tres")))
 	_panel.controls["equip"].pressed.emit()
 	_check("run: Equip puts the selected weapon on the drill", main.drill.secondary != null and main.drill.secondary.def.id() == "flamethrower")
+	var fixture_def: WeaponDef = preload("res://tests/fixtures/upgrade_fixtures.gd").def()
+	DevActions.equip_weapon(main, fixture_def)
+	_panel._fill_upgrades()
+	var upgrades: OptionButton = _panel.controls["upgrade_list"]
+	_check("run: upgrade list shows the secondary's paths", upgrades.item_count == 2 and upgrades.get_item_text(0).begins_with("Path"))
+	upgrades.select(1)
+	_panel.controls["upgrade"].pressed.emit()
+	_check("run: Upgrade secondary applies the selected path", main.drill.secondary.path == fixture_def.upgrade_paths[1])
+	_check("run: upgrade list then shows the path's pool and the switch", upgrades.item_count == fixture_def.upgrade_paths[1].pool.size() + 1 \
+		and upgrades.get_item_text(upgrades.item_count - 1).begins_with("Switch to"))
 	_panel.set_open(false)
 	main.queue_free()
 	await process_frame
@@ -191,7 +209,7 @@ func test_controls_disable_when_the_run_ends() -> void:
 	_check("run ends: controls enabled while the run exists", not _panel.controls["skip_down"].disabled)
 	main.free()
 	_check("run ends: controls disabled the moment the run goes away",
-		_panel.controls["skip_down"].disabled and _panel.controls["give"].disabled
+		_panel.controls["skip_down"].disabled
 		and _panel.controls["kill"].disabled)
 	_panel.set_open(false)
 	paused = false
@@ -201,7 +219,7 @@ func test_controls_disable_when_the_run_ends() -> void:
 func _shop() -> Node:
 	var shop: Node = load("res://scripts/shop_menu.gd").new()
 	root.add_child(shop)
-	shop.open(load("res://data/item_catalog.tres"))
+	shop.open()
 	return shop
 
 

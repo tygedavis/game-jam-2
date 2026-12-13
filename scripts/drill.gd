@@ -4,7 +4,8 @@ extends Node2D
 ## Digging is automatic: whenever dirt or a gem touches the drill's leading edge, it damages that
 ## dirt continuously. Attacks come from weapons: a primary (left click) and an optional secondary
 ## (right click), both aimed at the mouse. See scripts/weapons/.
-## Dig power is derived from the primary's attack stats, so attack upgrades also speed up digging.
+## Dig power starts from the drill's own attack stats below (damage / interval) and is raised only by
+## DrillUpgrades from chests (#124), which never change attacks. Weapon upgrades only change weapons.
 
 @export var speed := 180.0
 ## Seconds between attacks.
@@ -15,6 +16,10 @@ extends Node2D
 @export var dig_contact := 4.0
 
 signal died
+## Took damage and survived it (a hit while invulnerable doesn't count).
+signal hurt
+## A weapon fired (once per shot, or every frame for continuous weapons like the flamethrower).
+signal weapon_fired(def: WeaponDef)
 
 @export var max_hp := 100.0
 ## Seconds of invulnerability after taking a hit.
@@ -28,12 +33,11 @@ var _half := Vector2(12, 12)
 ## The weapons in the two slots. The primary is the default weapon; the secondary starts empty.
 var primary: Weapon
 var secondary: Weapon
-## Stats before any upgrade item, and the items found this run (id -> {def, stacks, level}).
-var _baseline := {}
-var _items := {}
+
+## DrillUpgrades taken this run, with repeats for stacks (a new run has a new Drill, so they reset).
+var upgrades: Array[DrillUpgrade] = []
 
 const DEFAULT_PRIMARY := preload("res://data/weapons/basic_gun.tres")
-const BUFFED_PROPERTIES := ["attack_damage", "attack_interval", "speed"]
 ## World y of the ground line (top of row 0). The drill can drive along it but never rise above it.
 const GROUND_Y := 0.0
 
@@ -75,48 +79,17 @@ func take_damage(amount: float) -> void:
 	_invuln = hit_cooldown
 	if hp <= 0.0:
 		died.emit()
+	else:
+		hurt.emit()
 
 
-## Records the current stats as the baseline that item buffs apply to. Call once at run start,
-## before any item stacks are added.
-func capture_baseline() -> void:
-	for p in BUFFED_PROPERTIES:
-		_baseline[p] = get(p)
-
-
-## Adds one stack of an upgrade item for this run. Returns false (and changes nothing) at the cap.
-## `shop_level` is the item's persistent shop level, which sets how strong each stack is.
-func add_upgrade(def: UpgradeItemDef, shop_level: int) -> bool:
-	if _baseline.is_empty():
-		capture_baseline()
-	var entry: Dictionary = _items.get(def.id(), {"def": def, "stacks": 0, "level": shop_level})
-	if entry["stacks"] >= def.max_stacks:
-		return false
-	entry["stacks"] += 1
-	_items[def.id()] = entry
-	_apply_buffs()
-	return true
-
-
-func stacks_of(def: UpgradeItemDef) -> int:
-	return _items.get(def.id(), {"stacks": 0})["stacks"]
-
-
-## Sum of all stack buffs for one stat, as a fraction (0.1 = +10%).
-func total_buff(property: String) -> float:
-	var total := 0.0
-	for entry in _items.values():
-		var def: UpgradeItemDef = entry["def"]
-		if def.property == property:
-			total += entry["stacks"] * def.buff_at_level(entry["level"])
-	return total
-
-
-func _apply_buffs() -> void:
-	for p in BUFFED_PROPERTIES:
-		var factor := 1.0 + total_buff(p)
-		# A positive attack_interval buff means faster attacks, so it divides.
-		set(p, _baseline[p] / factor if p == "attack_interval" else _baseline[p] * factor)
+## Restores up to `amount` HP, never above max_hp. Returns how much was actually restored.
+func heal(amount: float) -> float:
+	if hp <= 0.0:
+		return 0.0
+	var before := hp
+	hp = minf(hp + maxf(amount, 0.0), max_hp)
+	return hp - before
 
 
 func _physics_process(delta: float) -> void:
@@ -134,9 +107,11 @@ func _physics_process(delta: float) -> void:
 
 	var aim := aim_from(get_global_mouse_position())
 	if primary:
-		primary.update(self, delta, Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT), aim)
+		if primary.update(self, delta, Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT), aim):
+			weapon_fired.emit(primary.def)
 	if secondary:
-		secondary.update(self, delta, Input.is_mouse_button_pressed(MOUSE_BUTTON_RIGHT), aim)
+		if secondary.update(self, delta, Input.is_mouse_button_pressed(MOUSE_BUTTON_RIGHT), aim):
+			weapon_fired.emit(secondary.def)
 	_update_visuals()
 	queue_redraw()
 
@@ -215,14 +190,38 @@ func _blocked(center: Vector2) -> bool:
 
 
 ## True if moving from the current position to `center` would touch an unbroken barrier. Checks the
-## whole path, so a step larger than the wall's thickness (speed upgrades, hitches) can't skip it.
+## whole path, so a step larger than the wall's thickness (frame hitches) can't skip it.
 func _crosses_barrier(center: Vector2) -> bool:
 	return terrain.barrier_layer_in_rect(rect().merge(Rect2(center - _half, _half * 2.0))) >= 1
 
 
-## Dirt damage per second while digging (same output as the old attack timer).
+## Dirt damage per second while digging: the base (damage / interval) raised by drill upgrades.
 func dig_power() -> float:
-	return attack_damage / attack_interval
+	var bonus := 0.0
+	for upgrade in upgrades:
+		bonus += upgrade.dig_power_percent
+	return attack_damage / attack_interval * (1.0 + bonus)
+
+
+func stacks_of_upgrade(upgrade: DrillUpgrade) -> int:
+	return upgrades.count(upgrade)
+
+
+## The drill upgrades from `all` that are not at their cap yet.
+func available_upgrades(all: Array[DrillUpgrade]) -> Array[DrillUpgrade]:
+	var out: Array[DrillUpgrade] = []
+	for upgrade in all:
+		if upgrade != null and stacks_of_upgrade(upgrade) < upgrade.max_stacks and not out.has(upgrade):
+			out.append(upgrade)
+	return out
+
+
+## Takes one stack of a drill upgrade. Returns false (and changes nothing) at its cap.
+func apply_upgrade(upgrade: DrillUpgrade) -> bool:
+	if upgrade == null or stacks_of_upgrade(upgrade) >= upgrade.max_stacks:
+		return false
+	upgrades.append(upgrade)
+	return true
 
 
 ## Damages one tile on the drill's leading edge (see dig_target()). Breaking a gem out collects it.
@@ -280,7 +279,9 @@ func aim_from(world_target: Vector2) -> Vector2:
 
 
 func _update_visuals() -> void:
-	# Art points down; rotate it to the facing direction. Blink while invulnerable.
-	_sprite.rotation = Vector2.DOWN.angle_to(Vector2(facing))
+	# Art points right with the treads at the bottom. Facing left mirrors it instead of rotating it
+	# 180 degrees, which would flip the drill upside down. Blink while invulnerable.
+	_sprite.scale.x = -1.0 if facing.x < 0 else 1.0
+	_sprite.rotation = Vector2.RIGHT.angle_to(Vector2(absi(facing.x), facing.y))
 	var blink := _invuln > 0.0 and int(_invuln * 20.0) % 2 == 0
 	_sprite.modulate.a = 0.5 if blink else 1.0

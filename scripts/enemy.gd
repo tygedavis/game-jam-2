@@ -8,8 +8,24 @@ signal killed(def: EnemyDef, at: Vector2)
 var def: EnemyDef
 var terrain: Terrain
 var target: Drill
+## Something this enemy chases instead of the player, such as a turret that shot it (see distract).
+var decoy: Node2D
 var hp := 0.0
 var _flash := 0.0
+## Active slow (see apply_slow): the speed multiplier and the seconds it has left.
+var _slow_factor := 1.0
+var _slow_left := 0.0
+## Active burn (see apply_burn): damage per second and the seconds it has left.
+var _burn_dps := 0.0
+var _burn_left := 0.0
+## Active knockback (see knock_back), in pixels per second. Decays each frame.
+var _knockback := Vector2.ZERO
+
+## How fast a knockback dies away (per second, exponential). 8 means an impulse of v px/s carries
+## the enemy about v / 8 px in total.
+const KNOCKBACK_DAMPING := 8.0
+## Knockback slower than this (px/s) is dropped.
+const KNOCKBACK_STOP := 5.0
 
 ## The enemy art (an AutoSprite child). Its texture comes from the EnemyDef's sprite.
 @onready var _sprite: AutoSprite = $Sprite
@@ -51,30 +67,102 @@ func take_damage(amount: float) -> void:
 		queue_free()
 
 
+## Slows this enemy to `factor` of its speed (0.5 = half speed) for `seconds`. Any weapon can use
+## it. While a slow is active, a stronger factor replaces a weaker one and the longer time is kept.
+func apply_slow(factor: float, seconds: float) -> void:
+	factor = clampf(factor, 0.0, 1.0)
+	_slow_factor = factor if _slow_left <= 0.0 else minf(_slow_factor, factor)
+	_slow_left = maxf(_slow_left, seconds)
+
+
+## Sets this enemy on fire: it takes `dps` damage per second for `seconds`. Any weapon can use it
+## (the flamethrower's Ignite upgrade, #112). Burning again refreshes it, keeping the stronger
+## damage and the longer time.
+func apply_burn(dps: float, seconds: float) -> void:
+	_burn_dps = dps if _burn_left <= 0.0 else maxf(_burn_dps, dps)
+	_burn_left = maxf(_burn_left, seconds)
+
+
+## True while a burn is still damaging this enemy.
+func is_burning() -> bool:
+	return _burn_left > 0.0
+
+
+## Pushes this enemy with `impulse` (pixels per second), dying away over a short time. Any weapon can
+## use it. A pushed enemy slides only through open ground: dirt, barriers, the player and other
+## enemies stop it, and it never digs while being pushed.
+func knock_back(impulse: Vector2) -> void:
+	_knockback += impulse
+
+
+## True while a knockback is still moving this enemy.
+func is_knocked_back() -> bool:
+	return _knockback != Vector2.ZERO
+
+
+## The current speed multiplier: 1.0 unless a slow is active.
+func speed_multiplier() -> float:
+	return _slow_factor if _slow_left > 0.0 else 1.0
+
+
+## Makes this enemy chase `by` instead of the player until `by` is freed or reports is_expired().
+## `by` needs rect() and take_damage() (touching it deals contact damage to it, not the player).
+func distract(by: Node2D) -> void:
+	decoy = by
+
+
+## What this enemy is heading for right now: a live decoy, or else the player.
+func chase_target() -> Node2D:
+	if decoy != null and (not is_instance_valid(decoy) or decoy.is_queued_for_deletion() \
+			or (decoy.has_method("is_expired") and decoy.is_expired())):
+		decoy = null
+	return decoy if decoy != null else target
+
+
 ## True once the enemy has been killed. It stays in the tree (and the "enemies" group) until the end of the frame.
 func is_dying() -> bool:
 	return hp <= 0.0 or is_queued_for_deletion()
 
 
 func _physics_process(delta: float) -> void:
-	var dir := (target.position - position).normalized()
-	_move_axis(Vector2(dir.x, 0.0) * def.speed * delta, delta)
-	_move_axis(Vector2(0.0, dir.y) * def.speed * delta, delta)
+	var chase := chase_target()
+	var dir := (chase.position - position).normalized()
+	var move_speed := def.speed * speed_multiplier()
+	_slow_left = maxf(_slow_left - delta, 0.0)
+	if is_knocked_back():
+		_apply_knockback(delta) # being pushed: no walking or digging until it dies away
+	else:
+		_move_axis(Vector2(dir.x, 0.0) * move_speed * delta, delta)
+		_move_axis(Vector2(0.0, dir.y) * move_speed * delta, delta)
 	_separate(delta)
 	if rect().grow(1.0).intersects(target.rect()): # touching counts
 		target.take_damage(def.contact_damage)
+	if chase != target and rect().grow(1.0).intersects(chase.rect()):
+		chase.take_damage(def.contact_damage)
 	_flash = maxf(_flash - delta, 0.0)
-	_sprite.flip_h = (target.position.x < position.x) != def.sprite_faces_left # face the player
-	_sprite.modulate = Color(1, 0.3, 0.3) if _flash > 0.0 else Color.WHITE # hit flash (red tint)
-	queue_redraw()
+	_sprite.flip_h = (chase.position.x < position.x) != def.sprite_faces_left # face what it chases
+	# Hit flash (red tint); orange while burning (temporary, to see Ignite while playtesting).
+	_sprite.modulate = Color(1, 0.3, 0.3) if _flash > 0.0 else (Color(1, 0.6, 0.2) if is_burning() else Color.WHITE)
+	if def.sprite == null:
+		queue_redraw() # only the placeholder square is drawn by this node (flash colour)
+	_tick_burn(delta)
+
+
+## Last in the frame, since the burn can kill (and free) this enemy.
+func _tick_burn(delta: float) -> void:
+	if _burn_left <= 0.0:
+		return
+	var step := minf(delta, _burn_left)
+	_burn_left -= step
+	take_damage(_burn_dps * step)
 
 
 func _move_axis(offset: Vector2, delta: float) -> void:
 	if offset == Vector2.ZERO:
 		return
 	var next := Rect2(rect().position + offset, rect().size)
-	if next.intersects(target.rect()):
-		return # solid: stop against the player instead of overlapping
+	if next.intersects(target.rect()) or (decoy != null and next.intersects(decoy.rect())):
+		return # solid: stop against the player (or the decoy) instead of overlapping
 	if _would_bump_enemy(next):
 		return # solid: queue up behind other enemies instead of stacking on them
 	var a := terrain.world_to_cell(next.position)
@@ -91,16 +179,56 @@ func _move_axis(offset: Vector2, delta: float) -> void:
 		position += offset
 
 
-## Other live enemies. Dying ones are skipped so a kill frees the space right away.
-func _other_enemies() -> Array[Enemy]:
-	var out: Array[Enemy] = []
+func _apply_knockback(delta: float) -> void:
+	if _knockback == Vector2.ZERO:
+		return
+	var offset := _knockback * delta
+	for axis_offset: Vector2 in [Vector2(offset.x, 0.0), Vector2(0.0, offset.y)]:
+		if axis_offset == Vector2.ZERO:
+			continue
+		var next := Rect2(rect().position + axis_offset, rect().size)
+		if _blocked_by_ground(next) or next.intersects(target.rect()) or _would_bump_enemy(next):
+			# Hit something solid: that direction of the push is spent.
+			if axis_offset.x != 0.0:
+				_knockback.x = 0.0
+			else:
+				_knockback.y = 0.0
+			continue
+		position += axis_offset
+	_knockback *= exp(-KNOCKBACK_DAMPING * delta)
+	if _knockback.length() < KNOCKBACK_STOP:
+		_knockback = Vector2.ZERO
+
+
+## Every enemy in the tree, shared by all enemies for one physics step so each does not rebuild the
+## list from the group (that was O(n^2) allocations per step). Rebuilt when the physics frame or the
+## number of enemies changes.
+static var _all_frame := -1
+static var _all_count := -1
+static var _all: Array[Enemy] = []
+
+
+## Every enemy in the tree, shared and read-only. Callers skip themselves, freed and dying ones
+## (see _is_other_live) so a kill frees the space right away.
+func _all_enemies() -> Array[Enemy]:
 	if not is_inside_tree():
-		return out
-	for node in get_tree().get_nodes_in_group("enemies"):
-		var other := node as Enemy
-		if other and other != self and not other.is_dying():
-			out.append(other)
-	return out
+		return []
+	var tree := get_tree()
+	var frame := Engine.get_physics_frames()
+	var count := tree.get_node_count_in_group("enemies")
+	if frame != _all_frame or count != _all_count:
+		_all.clear()
+		for node in tree.get_nodes_in_group("enemies"):
+			var enemy := node as Enemy
+			if enemy:
+				_all.append(enemy)
+		_all_frame = frame
+		_all_count = count
+	return _all
+
+
+func _is_other_live(other: Enemy) -> bool:
+	return other != self and is_instance_valid(other) and not other.is_dying()
 
 
 ## True if moving into `next` would push further into another enemy. A move that reduces an
@@ -108,7 +236,9 @@ func _other_enemies() -> Array[Enemy]:
 ## inside one; _separate() pushes overlapping enemies apart.
 func _would_bump_enemy(next: Rect2) -> bool:
 	var here := rect()
-	for other in _other_enemies():
+	for other in _all_enemies():
+		if not _is_other_live(other):
+			continue
 		var theirs := other.rect()
 		if next.intersection(theirs).get_area() > here.intersection(theirs).get_area() + 0.001:
 			return true
@@ -119,8 +249,8 @@ func _would_bump_enemy(next: Rect2) -> bool:
 ## visibly hit. Only moves into open ground (it never digs or passes a barrier to separate).
 func _separate(delta: float) -> void:
 	var push := Vector2.ZERO
-	for other in _other_enemies():
-		if not rect().intersects(other.rect()):
+	for other in _all_enemies():
+		if not _is_other_live(other) or not rect().intersects(other.rect()):
 			continue
 		var away := position - other.position
 		if away.is_zero_approx():

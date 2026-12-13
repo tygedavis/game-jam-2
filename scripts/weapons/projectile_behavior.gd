@@ -7,6 +7,12 @@ extends WeaponBehavior
 
 
 func fire(drill: Drill, weapon: Weapon, aim: Vector2, _delta: float) -> void:
+	_shoot(drill, weapon, aim)
+
+
+## Adds one shot flying in `direction`, with the weapon's damage and color.
+func _shoot(drill: Drill, weapon: Weapon, direction: Vector2) -> void:
 	var shot := Projectile.new()
-	shot.setup(drill.terrain, drill.position, aim, speed, weapon.damage(drill))
+	shot.setup(drill.terrain, drill.position, direction, speed, weapon.damage(drill))
+	shot.color = weapon.def.color
 	drill.get_parent().add_child(shot)

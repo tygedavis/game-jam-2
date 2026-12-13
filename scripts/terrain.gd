@@ -6,7 +6,7 @@ extends Node2D
 ## tile is untouched dirt whose HP comes from the depth formula (TerrainProfile) or a
 ## LayerDef override. Dirt is drawn from tile textures (TerrainProfile / LayerDef), or flat colours if none.
 ## @tool so the editor shows a preview of each layer's tiles (see _draw_preview).
-## Dirt and chests are drawn by Chunk children (CHUNK x CHUNK tiles each) that only redraw when one of
+## Dirt, chests and healing pickups are drawn by Chunk children (CHUNK x CHUNK tiles each) that only redraw when one of
 ## their tiles changes, so moving the camera costs nothing. The Terrain node itself draws what changes
 ## every frame or spans the view: sky, grass, gems (animated) and barriers, on top of the chunks.
 
@@ -43,6 +43,9 @@ const CHUNK := 8
 @export var chest_chance := 0.0006
 ## Shallowest layer chests can appear in (0 = from the top).
 @export var chest_min_layer := 0
+## Fraction of dirt tiles that hide a healing pickup. Rarer than gems (gem_chance), more common than
+## chests (chest_chance). Visible through the dirt like gems; never in a tile with a gem or a chest.
+@export var heal_chance := 0.002
 
 ## Thickness of the wall between layers, in pixels. Centred on the layer boundary line.
 @export var barrier_thickness := 12.0
@@ -69,6 +72,7 @@ var reveal_buried_chests := false:
 		for chunk: Chunk in _chunks.values():
 			chunk.queue_redraw()
 var _chests_opened := {} # Vector2i -> true once a chest has been opened
+var _heals_taken := {} # Vector2i -> true once a healing pickup has been picked up
 var _gem_hit_at := {} # Vector2i -> Time.get_ticks_msec() of the gem's latest hit (drives the shake)
 var _view := Rect2()
 # Set by anything that changes how the terrain looks. The terrain redraws at most once per frame
@@ -347,12 +351,17 @@ func chest_exposed(cell: Vector2i) -> bool:
 
 ## The exposed, unopened chest cell that `area` (e.g. the drill's rect) touches, or null.
 func chest_touching(area: Rect2) -> Variant:
+	return _cell_touching(area, chest_exposed)
+
+
+## The first cell `area` touches for which `test` (a func(Vector2i) -> bool) is true, or null.
+func _cell_touching(area: Rect2, test: Callable) -> Variant:
 	var a := world_to_cell(area.position)
 	var b := world_to_cell(area.end - Vector2(0.01, 0.01))
 	for y in range(a.y, b.y + 1):
 		for x in range(a.x, b.x + 1):
 			var cell := Vector2i(x, y)
-			if chest_exposed(cell):
+			if test.call(cell):
 				return cell
 	return null
 
@@ -360,6 +369,34 @@ func chest_touching(area: Rect2) -> Variant:
 ## Marks a chest opened so it can't be opened again and stops being drawn.
 func open_chest(cell: Vector2i) -> void:
 	_chests_opened[cell] = true
+	_redraw_chunk(_chunk_of(cell))
+
+
+## True if a healing pickup is buried in this tile, taken or not. Deterministic per run from the
+## cell, like gems and chests, and never in a tile that holds a gem or a chest.
+func heal_at(cell: Vector2i) -> bool:
+	if cell.y < 0 or heal_chance <= 0.0:
+		return false
+	var h := _mix(cell.x * 83492791 ^ cell.y * 25165843 ^ _seed ^ 0x5bd1e995)
+	if (h % 100000) / 100000.0 >= heal_chance:
+		return false
+	return gem_at(cell) == null and not chest_at(cell)
+
+
+## True if this tile's healing pickup has been dug out (its dirt is gone) and not taken yet. It shows
+## while still buried, but the drill can only pick it up by touching it once dug out; it never blocks movement.
+func heal_exposed(cell: Vector2i) -> bool:
+	return heal_at(cell) and _hp_at(cell) <= 0.0 and not _heals_taken.has(cell)
+
+
+## The exposed, untaken healing pickup cell that `area` (e.g. the drill's rect) touches, or null.
+func heal_touching(area: Rect2) -> Variant:
+	return _cell_touching(area, heal_exposed)
+
+
+## Marks a healing pickup taken so it can't be used again and stops being drawn.
+func take_heal(cell: Vector2i) -> void:
+	_heals_taken[cell] = true
 	_redraw_chunk(_chunk_of(cell))
 
 
@@ -530,7 +567,7 @@ func _draw() -> void:
 	_draw_barriers()
 
 
-## Draws one chunk's dirt tiles onto `canvas` (the chunk), plus chests whose dirt is gone.
+## Draws one chunk's dirt tiles onto `canvas` (the chunk), plus dug-out chests and every untaken healing pickup.
 func _draw_chunk(canvas: CanvasItem, coord: Vector2i) -> void:
 	var started := Time.get_ticks_usec()
 	for y in range(maxi(coord.y * CHUNK, 0), coord.y * CHUNK + CHUNK):
@@ -545,6 +582,8 @@ func _draw_chunk(canvas: CanvasItem, coord: Vector2i) -> void:
 					_draw_buried_chest(canvas, Vector2(x + 0.5, y + 0.5) * TILE)
 			elif chest_at(cell) and not _chests_opened.has(cell): # chests stay hidden until their dirt is mined
 				_draw_chest(canvas, Vector2(x + 0.5, y + 0.5) * TILE)
+			if heal_at(cell) and not _heals_taken.has(cell): # healing pickups show through the dirt, like gems
+				_draw_heal(canvas, Vector2(x + 0.5, y + 0.5) * TILE)
 	chunk_redraws += 1
 	chunk_draw_usec += Time.get_ticks_usec() - started
 
@@ -556,6 +595,14 @@ func _draw_chest(canvas: CanvasItem, center: Vector2) -> void:
 	canvas.draw_rect(Rect2(body.position + Vector2(0, 4), Vector2(20, 2)), Color(0.95, 0.78, 0.25))
 	canvas.draw_rect(Rect2(center - Vector2(2, 1), Vector2(4, 4)), Color(0.95, 0.78, 0.25))
 	canvas.draw_rect(body, Color(0.25, 0.14, 0.05), false, 1.0)
+
+
+## Placeholder healing pickup: a green disc with a white cross, drawn whether buried or dug out.
+func _draw_heal(canvas: CanvasItem, center: Vector2) -> void:
+	canvas.draw_circle(center, 9.0, Color(0.2, 0.75, 0.3))
+	canvas.draw_rect(Rect2(center - Vector2(2, 6), Vector2(4, 12)), Color.WHITE)
+	canvas.draw_rect(Rect2(center - Vector2(6, 2), Vector2(12, 4)), Color.WHITE)
+	canvas.draw_circle(center, 9.0, Color(0.08, 0.35, 0.12), false, 1.0)
 
 
 ## Outline of a chest still under dirt, shown only while reveal_buried_chests is on.

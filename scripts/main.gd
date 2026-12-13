@@ -21,6 +21,8 @@ const SPAWN := Vector2(Terrain.TILE * 0.5, -12.0)
 ## Share of the run's total value lost when the player dies (0.25 = a quarter). A voluntary
 ## return to the surface keeps everything.
 @export_range(0.0, 1.0, 0.01) var death_loss_fraction := 0.25
+## HP restored by one healing pickup (how often they spawn is Terrain.heal_chance).
+@export var heal_amount := 25.0
 
 @onready var terrain: Terrain = $Terrain
 @onready var drill: Drill = $Drill
@@ -150,6 +152,7 @@ func _process(delta: float) -> void:
 	if not _ended and _gate.update(terrain.world_to_cell(drill.position).y):
 		_return_prompt.open()
 	elif not _ended and not get_tree().paused:
+		_check_heal()
 		_check_chest()
 #underground music start
 	if $Undergroundmusic.playing == false:
@@ -184,6 +187,18 @@ func _check_chest() -> void:
 		_chest_offer = null
 		return # nothing to offer (nothing unlocked beyond what the drill already has)
 	_chest_menu.open(_chest_offer.title(), labels)
+
+
+## Picks up a dug-out healing pickup the drill is touching. At full HP it is left in place for later.
+func _check_heal() -> void:
+	if drill.hp >= drill.max_hp:
+		return
+	var cell = terrain.heal_touching(drill.rect())
+	if cell == null:
+		return
+	terrain.take_heal(cell)
+	drill.heal(heal_amount)
+	Sfx.play(&"heal")
 
 
 func _on_chest_picked(index: int) -> void:

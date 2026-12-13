@@ -1,0 +1,20 @@
+[gd_resource type="Resource" script_class="GemDef" format=3 uid="uid://dwb74jqv3io7k"]
+
+[ext_resource type="Script" uid="uid://c0r1u8or718xh" path="res://scripts/data/gem_def.gd" id="1"]
+[ext_resource type="Texture2D" uid="uid://blly7bnu84dqg" path="res://assets/sprites/gem2_sprites/gem2.png" id="sprite"]
+[ext_resource type="Texture2D" uid="uid://6tcirm4sglri" path="res://assets/sprites/gem2_sprites/gem2-fracture.png" id="frac"]
+[ext_resource type="Texture2D" uid="uid://bhtkkyarh5bvf" path="res://assets/sprites/gem2_sprites/gem2-shard-1.png" id="s1"]
+[ext_resource type="Texture2D" uid="uid://ban0x3gk6qfmw" path="res://assets/sprites/gem2_sprites/gem2-shard-2.png" id="s2"]
+[ext_resource type="Texture2D" uid="uid://cb1ihjd8d87p4" path="res://assets/sprites/gem2_sprites/gem2-shard-3.png" id="s3"]
+
+[resource]
+script = ExtResource("1")
+display_name = "Emerald"
+value = 15
+durability = 30.0
+weight = 3.0
+min_layer = 1
+sprite = ExtResource("sprite")
+color = Color(0.35, 0.85, 0.3, 1)
+fracture_sheet = ExtResource("frac")
+shards = Array[Texture2D]([ExtResource("s1"), ExtResource("s2"), ExtResource("s3")])

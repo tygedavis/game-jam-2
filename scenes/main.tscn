@@ -10,19 +10,17 @@
 [ext_resource type="Script" uid="uid://6sbjwlg7qodw" path="res://scripts/data/enemy_def.gd" id="9"]
 [ext_resource type="Resource" path="res://data/enemies/burrower.tres" id="10"]
 [ext_resource type="Script" uid="uid://c0r1u8or718xh" path="res://scripts/data/gem_def.gd" id="16"]
-[ext_resource type="Resource" uid="uid://dtujcc7388x7w" path="res://data/gems/bgem.tres" id="17"]
-[ext_resource type="Resource" uid="uid://dj4qiei5lxypq" path="res://data/gems/pgem.tres" id="18"]
+[ext_resource type="Resource" uid="uid://dtujcc7388x7w" path="res://data/gems/sapphire.tres" id="17"]
+[ext_resource type="Resource" uid="uid://dj4qiei5lxypq" path="res://data/gems/rose_quartz.tres" id="18"]
 [ext_resource type="AudioStream" uid="uid://c0c47g6nrrsbt" path="res://Music/underground_2.mp3" id="18_dp3eg"]
-[ext_resource type="Resource" uid="uid://dwb74jqv3io7k" path="res://data/gems/ggem.tres" id="19"]
-[ext_resource type="Resource" uid="uid://c8xl7surtiwtm" path="res://data/gems/ogem.tres" id="20"]
-[ext_resource type="Resource" path="res://data/item_catalog.tres" id="catalog"]
-[ext_resource type="Texture2D" uid="uid://wc6t8bq4albj" path="res://assets/sprites/drill.png" id="drill_tex"]
+[ext_resource type="Resource" uid="uid://dwb74jqv3io7k" path="res://data/gems/emerald.tres" id="19"]
+[ext_resource type="Resource" uid="uid://c8xl7surtiwtm" path="res://data/gems/topaz.tres" id="20"]
+[ext_resource type="Texture2D" uid="uid://y6k6qv47nvf4" path="res://assets/sprites/drill-motion-sheet.png" id="drill_tex"]
 [ext_resource type="Script" uid="uid://cyvk3cyddj46u" path="res://scripts/auto_sprite.gd" id="sprite_script"]
 
 [node name="Main" type="Node2D" unique_id=1246000161]
 script = ExtResource("1")
 enemy_defs = Array[ExtResource("9")]([ExtResource("10")])
-catalog = ExtResource("catalog")
 
 [node name="Terrain" type="Node2D" parent="." unique_id=186850467]
 script = ExtResource("2")
@@ -35,11 +33,13 @@ script = ExtResource("3")
 
 [node name="Sprite" type="Sprite2D" parent="Drill" unique_id=2065817877]
 texture = ExtResource("drill_tex")
+hframes = 8
 script = ExtResource("sprite_script")
 
 [node name="Camera2D" type="Camera2D" parent="." unique_id=1165261721]
 
 [node name="Undergroundmusic" type="AudioStreamPlayer2D" parent="." unique_id=1708162162]
+process_mode = 3
 stream = ExtResource("18_dp3eg")
 volume_db = -6.804
 max_distance = 9.223372e+18

@@ -13,13 +13,6 @@ func check(test_name: String, ok: bool) -> void:
 		_failed = true
 
 
-func _item(item_id: String, max_level := 3) -> UpgradeItemDef:
-	var d := UpgradeItemDef.new()
-	d.item_id = item_id
-	d.max_shop_level = max_level
-	return d
-
-
 func _save() -> Node:
 	var s = load("res://scripts/save.gd").new()
 	s.path = TEST_PATH
@@ -58,7 +51,7 @@ func _initialize() -> void:
 
 func _test_corrupt_file() -> void:
 	var s = _load_text("{\"money\": 12")
-	check("truncated: starts fresh", s.money == 0 and s.unlocked.is_empty())
+	check("truncated: starts fresh", s.money == 0)
 	check("truncated: moved to .bad", FileAccess.file_exists(TEST_PATH + ".bad"))
 	check("truncated: original no longer in place", not FileAccess.file_exists(TEST_PATH))
 	check(".bad keeps the original bytes", FileAccess.get_file_as_string(TEST_PATH + ".bad") == "{\"money\": 12")
@@ -76,27 +69,19 @@ func _test_corrupt_file() -> void:
 
 
 func _test_wrong_types() -> void:
-	var s = _load_text(JSON.stringify({"money": [1], "unlocked": 5, "item_levels": [1, 2]}))
+	var s = _load_text(JSON.stringify({"money": [1]}))
 	check("wrong types: money 0", s.money == 0)
-	check("wrong types: unlocked empty", s.unlocked.is_empty())
-	check("wrong types: item_levels empty", s.item_levels.is_empty())
 	check("wrong types: valid object is not quarantined", not FileAccess.file_exists(TEST_PATH + ".bad"))
 	s.free()
 
-	s = _load_text(JSON.stringify({"money": "50", "unlocked": ["a", 3, null, "a"], "item_levels": {"a": "x", "b": 2}}))
+	s = _load_text(JSON.stringify({"money": "50"}))
 	check("string money is 0", s.money == 0)
-	check("unlocked keeps only unique strings", s.unlocked == ["a"])
-	check("non-numeric level is 0", s.item_levels["a"] == 0)
-	check("numeric level kept", s.item_levels["b"] == 2)
 	s.free()
 
 
 func _test_clamping() -> void:
-	var s = _load_text(JSON.stringify({"money": -40, "item_levels": {"a": -3, "b": 99}}))
+	var s = _load_text(JSON.stringify({"money": -40}))
 	check("negative money clamped to 0", s.money == 0)
-	check("negative level clamped to 0", s.item_levels["a"] == 0)
-	check("level above max reads as max", s.item_level_of(_item("b", 3)) == 3)
-	check("level above max counts as maxed", s.is_item_maxed(_item("b", 3)))
 	s.free()
 
 	s = _load_text(JSON.stringify({"money": 1e300}))

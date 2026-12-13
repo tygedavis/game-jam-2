@@ -4,11 +4,13 @@ name: Issue in progress
 # again when the PR is closed. (Merged PRs close their issue via "Closes #N";
 # that only happens automatically when the PR targets the default branch.)
 #
-# pull_request_target is used so the workflow has a write token for PRs from
-# forks. It never checks out or runs PR code.
+# Uses pull_request rather than pull_request_target: since 2026-12-02 GitHub
+# blocks pull_request_target on public repositories unless an Actions policy
+# allows it. pull_request gets a write token for PRs from branches in this
+# repo; fork PRs only get a read-only token, so the job skips them.
 
 on:
-  pull_request_target:
+  pull_request:
     types: [opened, reopened, ready_for_review, edited, closed]
     branches: [develop, main]
 
@@ -21,6 +23,7 @@ env:
 
 jobs:
   label:
+    if: github.event.pull_request.head.repo.full_name == github.repository
     runs-on: ubuntu-latest
     steps:
       - name: Update labels on linked issues

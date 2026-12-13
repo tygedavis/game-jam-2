@@ -6,7 +6,13 @@ extends CanvasLayer
 signal confirmed
 signal declined
 
+## Mouse clicks are ignored for this long after the prompt opens. The buttons sit where the player
+## is aiming, so a shot fired just as the drill surfaces would otherwise press "Keep digging" (or
+## "Return") before the player has even seen the prompt (#52).
+const MOUSE_DELAY_MSEC := 750
+
 var _return_button: Button
+var _opened_at_msec := 0
 
 
 func _ready() -> void:
@@ -41,6 +47,7 @@ func open() -> void:
 	visible = true
 	# Focus only once shown: a hidden control can't hold focus, so grabbing it in _ready() did nothing.
 	_return_button.grab_focus()
+	_opened_at_msec = Time.get_ticks_msec()
 	get_tree().paused = true
 
 
@@ -55,7 +62,14 @@ func _decline() -> void:
 
 
 func _input(event: InputEvent) -> void:
-	if not visible or not (event is InputEventKey) or not event.pressed or event.echo:
+	if not visible:
+		return
+	# _input runs before the buttons see the click, so swallowing the press here means a click
+	# that started during the delay can't press a button when it is released either.
+	if event is InputEventMouseButton and Time.get_ticks_msec() - _opened_at_msec < MOUSE_DELAY_MSEC:
+		get_viewport().set_input_as_handled()
+		return
+	if not (event is InputEventKey) or not event.pressed or event.echo:
 		return
 	if event.physical_keycode in [KEY_SPACE, KEY_ENTER, KEY_KP_ENTER]:
 		get_viewport().set_input_as_handled()

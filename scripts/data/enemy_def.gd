@@ -18,6 +18,8 @@ extends Resource
 @export var sprite_vframes := 1
 ## Sprite sheet animation speed, frames per second.
 @export var sprite_fps := 8.0
+## Tick this if the art was drawn facing LEFT, so the game flips it the right way.
+@export var sprite_faces_left := false
 ## Placeholder visuals, used only when no sprite is set. size is also the hitbox (pixels),
 ## whatever size the art is.
 @export var color := Color(0.8, 0.3, 0.35)

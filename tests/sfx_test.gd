@@ -53,6 +53,7 @@ func test_shipped_library_is_valid() -> void:
 	_check("library: every sound's bus exists in default_bus_layout.tres", buses_ok)
 	var names := lib.sounds.map(func(d: SfxDef) -> StringName: return d.name)
 	_check("library: has dirt_break", names.has(&"dirt_break"))
+	_check("library: has the default weapon fire_sound", names.has(WeaponDef.new().fire_sound))
 	_check("buses: Music and SFX exist", AudioServer.get_bus_index(&"Music") >= 0 and AudioServer.get_bus_index(&"SFX") >= 0)
 
 

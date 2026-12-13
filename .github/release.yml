@@ -1,0 +1,31 @@
+# Categories for the auto-generated release notes (used by the Build workflow's
+# release job and by GitHub's "Generate release notes" button).
+# A PR goes in the first category whose label it has; unlabeled PRs land in "Other changes".
+changelog:
+  exclude:
+    labels:
+      - skip-release-notes
+      - duplicate
+      - invalid
+      - wontfix
+  categories:
+    - title: New features
+      labels:
+        - enhancement
+    - title: Bug fixes
+      labels:
+        - bug
+    - title: Art and audio
+      labels:
+        - art
+        - audio
+    - title: Docs
+      labels:
+        - documentation
+    - title: CI and dependencies
+      labels:
+        - ci
+        - dependencies
+    - title: Other changes
+      labels:
+        - "*"

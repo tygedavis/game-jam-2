@@ -23,6 +23,15 @@ extends Resource
 ## Placeholder dot colour, used only when no sprite is set.
 @export var color := Color(0.9, 0.9, 0.9)
 
+@export_group("Breaking")
+## Crack stages, one row of same-sized frames from whole (left) to most cracked (right).
+## Shown while the gem is being dug out. If empty, `sprite` is shown instead.
+@export var fracture_sheet: Texture2D
+## Number of frames in `fracture_sheet`.
+@export var fracture_frames := 3
+## Shard pieces that fly out and are absorbed when the gem breaks (any number, usually 3).
+@export var shards: Array[Texture2D] = []
+
 
 ## Draws this gem centred on `center` (placeholder dot if there is no sprite).
 func draw_at(canvas: CanvasItem, center: Vector2, tile_size: float) -> void:
@@ -36,3 +45,23 @@ func draw_at(canvas: CanvasItem, center: Vector2, tile_size: float) -> void:
 	var cell := Vector2(sprite.get_width() / float(sprite_hframes), sprite.get_height() / float(sprite_vframes))
 	var src := Rect2(Vector2(frame % sprite_hframes, frame / sprite_hframes) * cell, cell)
 	canvas.draw_texture_rect_region(sprite, Rect2(center - cell * 0.5, cell), src)
+
+
+## Which crack stage (`fracture_sheet` frame) to show for this much durability left (1 = untouched).
+## The stages split durability evenly: with 3 frames, whole above 2/3, cracked above 1/3, then badly cracked.
+static func crack_stage(fraction: float, frames: int) -> int:
+	if frames <= 1:
+		return 0
+	return clampi(int((1.0 - fraction) * frames), 0, frames - 1)
+
+
+## Draws this gem centred on `center` as it is being dug out: the crack stage for `fraction`
+## (durability left, 1 = untouched). Untouched gems, and gems without a fracture sheet, use `draw_at`.
+func draw_breaking_at(canvas: CanvasItem, center: Vector2, tile_size: float, fraction: float) -> void:
+	if fracture_sheet == null or fraction >= 1.0:
+		draw_at(canvas, center, tile_size)
+		return
+	var frames := maxi(fracture_frames, 1)
+	var cell := Vector2(fracture_sheet.get_width() / float(frames), fracture_sheet.get_height())
+	var src := Rect2(Vector2(crack_stage(fraction, frames) * cell.x, 0.0), cell)
+	canvas.draw_texture_rect_region(fracture_sheet, Rect2(center - cell * 0.5, cell), src)

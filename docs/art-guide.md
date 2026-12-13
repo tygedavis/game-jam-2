@@ -24,14 +24,16 @@ These nodes use `AutoSprite`, so both work the same way:
 | Drill in a run | `scenes/main.tscn` > Drill > Sprite | `drill.png` (48x48) | Draw it **pointing down**; the game rotates it to face the way the drill moves. |
 | Drill on the surface | `scenes/surface.tscn` > Drill | `drill.png` | Same art as in a run. |
 | Owner | `scenes/surface.tscn` > Owner | `owner.png` | |
-| Dog on foot | `scenes/surface.tscn` > Dog | `dog.png` | Draw it **facing right**; the game flips it when walking left. |
+| Dog on foot (standing) | `scenes/surface.tscn` > Dog | `dog.png` (32x32) | Draw it **facing right**; the game flips it when walking left. |
+| Dog on foot (walking) | `scenes/surface.tscn` > Surface (root) > **Dog Walk Texture** | `dog-walk-sheet.png` (6 frames of 32x32) | One row of square frames, **facing right**. Shown while the dog moves; speed is the Dog node's **Fps** (10). |
 
-| Enemy | `data/enemies/burrower.tres` > **Sprite** | `burrower.png` (22x22) | Draw it **facing right**; the game flips it. Sheets: set Sprite Hframes / Vframes / Fps in the same file. |
-| Gems | `data/gems/bone.tres`, `coin.tres`, `fossil.tres`, `gem.tres` > **Sprite** | `trinket_*.png` (16x16) | Drawn centred in a 32x32 dirt tile at the art's own size. Sheets work the same way. |
+| Enemy | `data/enemies/burrower.tres` > **Sprite** | `wiggle-Sheet.png` (2 frames of 48x48, Hframes 2) | Draw it **facing right**; the game flips it (art facing left: tick **Sprite Faces Left**). Sheets: set Sprite Hframes / Vframes / Fps in the same file. |
+| Gems | `data/gems/emerald.tres`, `sapphire.tres`, `topaz.tres`, `rose_quartz.tres` > **Sprite** | `gemN_sprites/gemN.png` (32x32) | Drawn centred in a 32x32 dirt tile at the art's own size. Sheets work the same way. Keep each gem's art in its own `assets/sprites/gemN_sprites/` folder. |
+| Gem crack stages and shards | same `.tres` > **Breaking** > **Fracture Sheet**, **Fracture Frames**, **Shards** | `gemN-fracture.png` (3 frames of 32x32, whole to most cracked), `gemN-shard-1..3.png` (32x32 each) | One row of square frames, no empty frames at the end. Shards fly out and circle the drill when the gem breaks. |
 
 Enemies and gems live in data files, not scenes: double-click the `.tres` file, then drag the PNG onto
 **Sprite** in the Inspector. There is no editor viewport preview for these; press **F5** and dig to see them
-(enemies spawn once you are a few rows deep). To add a new enemy or gem, right-click an existing `.tres`
+(enemies start spawning a few seconds into a run). To add a new enemy or gem, right-click an existing `.tres`
 > Duplicate, change the fields, and ask the developer to list it in the scene.
 
 | Dirt tiles (all layers) | `data/terrain_profile.tres` > **Tile Texture** | `tile_dirt.png` (4 variants, 128x32) | Tiles are **32x32**. Draw it light/grey: the game tints it with each layer's colour, so every depth looks different. |

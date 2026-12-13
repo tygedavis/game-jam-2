@@ -1,6 +1,7 @@
 extends SceneTree
 ## Headless tests on the real run scene: both run endings bank the right amount, a run ends once,
-## and the return prompt only opens after the drill has gone underground and come back up.
+## the return prompt only opens after the drill has gone underground and come back up, and shooting
+## as it opens does not dismiss it.
 ## Run: godot --headless --path . --script tests/run_end_test.gd
 
 const SAVE_PATH := "user://save.json"
@@ -31,6 +32,7 @@ func _init() -> void:
 	await test_prompt_not_open_at_run_start()
 	await test_prompt_opens_after_returning_from_depth()
 	await test_results_ignores_an_immediate_key_press()
+	await test_shooting_while_surfacing_keeps_prompt_open()
 	_restore_save()
 	quit(1 if _failed else 0)
 
@@ -127,6 +129,54 @@ func test_prompt_opens_after_returning_from_depth() -> void:
 	await process_frame
 	_check("declined prompt does not reopen above ground", not main._return_prompt.visible)
 	await _finish(main)
+
+
+## Issue #52: the prompt's buttons sit where the player aims, so clicking to shoot while flying up
+## out of a tunnel pressed "Keep digging" the instant the prompt opened, leaving the player on the
+## surface with no prompt. Clicks right after it opens must be ignored; later ones still work.
+func test_shooting_while_surfacing_keeps_prompt_open() -> void:
+	var main := await _run()
+	var prompt: ReturnPrompt = main._return_prompt
+	var stay: Button = prompt._return_button.get_parent().get_child(2)
+	main.terrain.carve(Rect2i(0, 0, 1, 4)) # a shaft straight up to the ground line
+	main.drill.position = Vector2(Terrain.TILE * 0.5, 100.0) # row 3, inside the shaft
+	main.drill.facing = Vector2i.UP
+	Input.action_press("ui_up")
+	var opened_at := -1
+	var frame := 0
+	# Keep clicking (press, then release a few frames later) on "Keep digging" the whole way up,
+	# then for 300 ms after the prompt opens: well inside the delay.
+	while frame < 300 and (opened_at < 0 or Time.get_ticks_msec() - opened_at < 300):
+		if frame % 4 == 0:
+			_click(stay, true)
+		elif frame % 4 == 2:
+			_click(stay, false)
+		await physics_frame
+		frame += 1
+		if opened_at < 0 and prompt.visible:
+			opened_at = Time.get_ticks_msec()
+	Input.action_release("ui_up")
+	_check("shooting: prompt opened on reaching the surface", opened_at >= 0)
+	_check("shooting: clicks right after opening don't dismiss the prompt", prompt.visible)
+	_check("shooting: game stays paused on the prompt", paused)
+	_check("shooting: run has not ended", not main._ended)
+	await create_timer(ReturnPrompt.MOUSE_DELAY_MSEC / 1000.0 + 0.1, true, false, true).timeout
+	_click(stay, true)
+	await process_frame
+	_click(stay, false)
+	await process_frame
+	_check("shooting: a click after the delay still presses Keep digging", not prompt.visible and not paused)
+	await _finish(main)
+
+
+## A left mouse press or release at the centre of `button`, delivered like a real click.
+func _click(button: Control, pressed: bool) -> void:
+	var ev := InputEventMouseButton.new()
+	ev.button_index = MOUSE_BUTTON_LEFT
+	ev.pressed = pressed
+	ev.position = button.get_global_rect().get_center()
+	ev.global_position = ev.position
+	root.push_input(ev, true)
 
 
 ## A quick double-tap of Space (confirm the prompt, then continue) must not skip the summary.

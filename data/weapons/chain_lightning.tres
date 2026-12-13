@@ -1,0 +1,29 @@
+[gd_resource type="Resource" script_class="WeaponDef" load_steps=6 format=3]
+
+[ext_resource type="Script" path="res://scripts/weapons/weapon_def.gd" id="1"]
+[ext_resource type="Script" path="res://scripts/weapons/chain_lightning_behavior.gd" id="2"]
+[ext_resource type="Script" path="res://scripts/weapons/cooldown_limiter.gd" id="3"]
+
+[sub_resource type="Resource" id="Behavior"]
+script = ExtResource("2")
+range_px = 160.0
+bolt_half_width = 4.0
+chain_range_px = 20.0
+max_chains = 3
+hop_seconds = 0.08
+enemy_damage = 15.0
+slow_factor = 0.5
+slow_seconds = 2.0
+
+[sub_resource type="Resource" id="Limiter"]
+script = ExtResource("3")
+interval = 1.0
+
+[resource]
+script = ExtResource("1")
+display_name = "Arc Lightning"
+description = "A bolt that passes through walls, damages and slows the first enemy it meets, then chains to enemies close by."
+slot = 1
+behavior = SubResource("Behavior")
+limiter = SubResource("Limiter")
+color = Color(0.55, 0.8, 1, 1)

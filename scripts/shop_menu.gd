@@ -1,12 +1,14 @@
 class_name ShopMenu
 extends CanvasLayer
-## The owner's permanent-upgrade shop. Call open(); keys 1-9 buy, Space/Esc close.
+## The owner's shop (#61). Call open(); keys 1-9 or a click buy, Space/Esc close. It sells unlocks:
+## each secondary weapon and drill upgrade bought here can then turn up in chests (ShopCatalog).
 
 signal closed
 
-var _catalog: ItemCatalog
 var _title: Label
 var _box: VBoxContainer
+## The things listed, in row order.
+var _items: Array[Resource] = []
 
 
 func _ready() -> void:
@@ -41,10 +43,7 @@ func _ready() -> void:
 	col.add_child(hint)
 
 
-func open(catalog: ItemCatalog) -> void:
-	_catalog = catalog
-	for err in catalog.validate() if catalog else []:
-		push_error("Item catalog: " + err)
+func open() -> void:
 	visible = true
 	_refresh()
 
@@ -54,56 +53,39 @@ func close() -> void:
 	closed.emit()
 
 
-## The text of one shop row. Locked items show their unlock price; unlocked ones show the level,
-## the buff now and after the next upgrade, and the next upgrade price (or MAX).
-static func row_text(def: UpgradeItemDef, unlocked: bool, level: int, _money: int) -> String:
-	var name := def.display_name
-	if def.description != "":
-		name += " (%s)" % def.description
-	if not unlocked:
-		return "%s   Unlock   Cost %d" % [name, def.unlock_cost]
-	if level >= def.max_shop_level:
-		return "%s   Lv %d/%d   +%s per pickup   MAX" % [name, level, def.max_shop_level,
-			_percent(def.buff_at_level(level))]
-	return "%s   Lv %d/%d   +%s -> +%s per pickup   Cost %d" % [name, level, def.max_shop_level,
-		_percent(def.buff_at_level(level)), _percent(def.buff_at_level(level + 1)), def.cost_for(level)]
-
-
-static func _percent(fraction: float) -> String:
-	var text := "%.1f" % (fraction * 100.0)
-	if text.ends_with(".0"):
-		text = text.trim_suffix(".0")
-	return text + "%"
-
-
 func _refresh() -> void:
 	for child in _box.get_children():
 		child.queue_free()
-	if _catalog == null or _catalog.items.is_empty():
-		_title.text = "THE OWNER'S SHOP"
+	_title.text = "THE OWNER'S SHOP    Money: %d" % Save.money
+	_items = ShopCatalog.all()
+	if _items.is_empty():
 		var empty := Label.new()
 		empty.text = "Nothing for sale yet"
 		empty.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		_box.add_child(empty)
 		return
-	_title.text = "THE OWNER'S SHOP    Money: %d" % Save.money
-	for i in _catalog.items.size():
-		var d := _catalog.items[i]
-		var unlocked := Save.is_unlocked(d)
+	for i in _items.size():
 		var b := Button.new()
-		b.text = "%d. %s" % [i + 1, row_text(d, unlocked, Save.item_level_of(d), Save.money)]
+		b.text = "%d. %s" % [i + 1, row_text(_items[i], Save.is_unlocked(_items[i]))]
 		b.custom_minimum_size = Vector2(560, 40)
-		b.disabled = not (Save.can_upgrade_item(d) if unlocked else Save.can_unlock(d))
+		b.disabled = not Save.can_unlock(_items[i])
 		b.pressed.connect(_buy.bind(i))
 		_box.add_child(b)
 
 
+## The text of one shop row: kind, name and description, then the price, or "Owned" once bought.
+static func row_text(r: Resource, owned: bool) -> String:
+	var text := "%s: %s" % ["Weapon" if r is WeaponDef else "Drill", r.get("display_name")]
+	var description: String = r.get("description")
+	if description != "":
+		text += " (%s)" % description.split("\n")[0]
+	return text + ("   Owned" if owned else "   Unlock for chests   Cost %d" % ShopCatalog.cost(r))
+
+
 func _buy(i: int) -> void:
-	if _catalog == null or i >= _catalog.items.size():
+	if i < 0 or i >= _items.size():
 		return
-	var d := _catalog.items[i]
-	var ok := Save.upgrade_item(d) if Save.is_unlocked(d) else Save.unlock(d)
-	if ok:
+	if Save.unlock(_items[i]):
 		_refresh()
 
 

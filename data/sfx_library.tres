@@ -29,6 +29,7 @@ max_voices = 2
 script = ExtResource("2")
 name = &"shoot"
 max_voices = 6
+min_interval = 0.05
 
 [sub_resource type="Resource" id="SfxDef_enemy_die"]
 script = ExtResource("2")

@@ -190,9 +190,25 @@ func _blocked(center: Vector2) -> bool:
 
 
 ## True if moving from the current position to `center` would touch an unbroken barrier. Checks the
-## whole path, so a step larger than the wall's thickness (frame hitches) can't skip it.
+## whole path, so a step larger than the wall's thickness (frame hitches) can't skip it. Only the
+## part of the path outside the current rect counts, so a drill already overlapping a wall (teleport,
+## a bigger drill) can still move off it (#21).
 func _crosses_barrier(center: Vector2) -> bool:
-	return terrain.barrier_layer_in_rect(rect().merge(Rect2(center - _half, _half * 2.0))) >= 1
+	var now := rect()
+	var path := now.merge(Rect2(center - _half, _half * 2.0))
+	var dy := center.y - position.y
+	if dy != 0.0:
+		var top := now.end.y if dy > 0.0 else path.position.y
+		if terrain.barrier_layer_in_rect(Rect2(path.position.x, top, path.size.x, absf(dy))) >= 1:
+			return true
+	var dx := center.x - position.x
+	if dx != 0.0:
+		# Walls span the full width, so a sideways strip only hits the wall the drill is already in.
+		var left := now.end.x if dx > 0.0 else path.position.x
+		var layer := terrain.barrier_layer_in_rect(Rect2(left, path.position.y, absf(dx), path.size.y))
+		if layer >= 1 and layer != terrain.barrier_layer_in_rect(now):
+			return true
+	return false
 
 
 ## Dirt damage per second while digging: the base (damage / interval) raised by drill upgrades.

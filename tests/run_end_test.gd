@@ -1,7 +1,8 @@
 extends SceneTree
 ## Headless tests on the real run scene: both run endings bank the right amount, a run ends once,
 ## the return prompt only opens after the drill has gone underground and come back up, and shooting
-## as it opens does not dismiss it.
+## as it opens does not dismiss it. The prompt and results screen are driven with real key events
+## pushed through the viewport (#43), so a wrong key or an unconsumed event fails here.
 ## Run: godot --headless --path . --script tests/run_end_test.gd
 
 const SAVE_PATH := "user://save.json"
@@ -32,6 +33,8 @@ func _init() -> void:
 	await test_prompt_not_open_at_run_start()
 	await test_prompt_opens_after_returning_from_depth()
 	await test_results_ignores_an_immediate_key_press()
+	await test_space_on_prompt_confirms_and_banks_everything()
+	await test_double_tap_space_does_not_skip_results()
 	await test_shooting_while_surfacing_keeps_prompt_open()
 	_restore_save()
 	quit(1 if _failed else 0)
@@ -124,11 +127,27 @@ func test_prompt_opens_after_returning_from_depth() -> void:
 	await process_frame
 	_check("prompt opens after going underground and coming back", main._return_prompt.visible)
 	_check("prompt pauses the game", paused)
-	main._return_prompt._decline() # what Esc or the Keep digging button does
+	await _tap(KEY_ESCAPE)
+	_check("Esc declines the prompt", not main._return_prompt.visible)
 	_check("declining unpauses the game", not paused)
+	_check("declining does not end the run", not main._ended and not main._results.visible)
 	await process_frame
 	_check("declined prompt does not reopen above ground", not main._return_prompt.visible)
+	main.drill.position = Vector2(start.x, 200.0)
+	await process_frame
+	main.drill.position = start
+	await process_frame
+	_check("prompt reopens after another trip underground", main._return_prompt.visible)
 	await _finish(main)
+
+
+## Opens the prompt through Main the way play does: underground, then back above the ground line.
+func _surface(main: Node) -> void:
+	var start: Vector2 = main.drill.position
+	main.drill.position = Vector2(start.x, 200.0)
+	await process_frame
+	main.drill.position = start
+	await process_frame
 
 
 ## Issue #52: the prompt's buttons sit where the player aims, so clicking to shoot while flying up
@@ -187,14 +206,55 @@ func test_results_ignores_an_immediate_key_press() -> void:
 	var fired := [0]
 	results.retry.connect(func() -> void: fired[0] += 1)
 	results.show_results("summary")
-	var space := InputEventKey.new()
-	space.pressed = true
-	space.physical_keycode = KEY_SPACE
-	results._input(space)
+	await _tap(KEY_SPACE)
 	_check("results ignores Space right after opening", fired[0] == 0)
-	await create_timer(0.5, true, false, true).timeout
-	results._input(space)
+	_check("results stays open after the ignored Space", results.visible)
+	await create_timer(ResultsScreen.KEY_DELAY_MSEC / 1000.0 + 0.1, true, false, true).timeout
+	await _tap(KEY_SPACE)
 	_check("results accepts Space after the short delay", fired[0] == 1)
 	paused = false
 	results.queue_free()
+	await process_frame
+
+
+func test_space_on_prompt_confirms_and_banks_everything() -> void:
+	var main := await _run()
+	main._gem_value = 400
+	await _surface(main)
+	_check("space: prompt open before the key press", main._return_prompt.visible)
+	await _tap(KEY_SPACE)
+	_check("space: prompt closes", not main._return_prompt.visible)
+	_check("space: run ends", main._ended)
+	_check("space: wallet rises by the full 400", _save.money == 1400)
+	_check("space: results screen visible", main._results.visible)
+	_check("space: no Lost line", not main._results._label.text.contains("Lost"))
+	await _finish(main)
+
+
+## The same double-tap through Main: the Space that confirms the prompt is consumed there, the next
+## one inside 300 ms is ignored by the results screen, and one after the delay continues.
+func test_double_tap_space_does_not_skip_results() -> void:
+	var main := await _run()
+	main._results.retry.disconnect(main._on_retry) # continuing would change scene under the test
+	var fired := [0]
+	main._results.retry.connect(func() -> void: fired[0] += 1)
+	await _surface(main)
+	await _tap(KEY_SPACE)
+	_check("double tap: first Space opens results without continuing", main._results.visible and fired[0] == 0)
+	await _tap(KEY_SPACE)
+	_check("double tap: second Space inside 300 ms is ignored", main._results.visible and fired[0] == 0)
+	await create_timer(ResultsScreen.KEY_DELAY_MSEC / 1000.0 + 0.1, true, false, true).timeout
+	await _tap(KEY_SPACE)
+	_check("double tap: a later Space continues", fired[0] == 1)
+	await _finish(main)
+
+
+## A key press and release delivered through the viewport like real input.
+func _tap(code: Key) -> void:
+	for pressed in [true, false]:
+		var ev := InputEventKey.new()
+		ev.keycode = code
+		ev.physical_keycode = code
+		ev.pressed = pressed
+		root.push_input(ev, true)
 	await process_frame

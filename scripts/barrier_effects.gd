@@ -133,6 +133,8 @@ func _burst(at: Vector2, count: int, color: Color, speed: float, life: float, gr
 	# Keep simulating while the tree is paused, so a burst still plays out (instead of freezing and
 	# then vanishing) when a menu opens right after a break; the cleanup timer ignores pause too.
 	p.process_mode = Node.PROCESS_MODE_ALWAYS
+	# This node sits under the drill so the flash can't cover it (#25); sparks and debris still fly over it.
+	p.z_index = 1
 	add_child(p)
 	p.emitting = true
 	get_tree().create_timer(life + 0.5, true, false, true).timeout.connect(p.queue_free)

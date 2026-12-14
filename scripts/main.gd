@@ -88,6 +88,8 @@ func _ready() -> void:
 	terrain.barrier_broken.connect(_on_barrier_broken)
 	var effects := BarrierEffects.new()
 	add_child(effects)
+	# Right after the terrain, so the hit flash draws over the wall but under the drill (#25).
+	move_child(effects, terrain.get_index() + 1)
 	effects.setup(camera, terrain)
 	terrain.barrier_hit.connect(func(_layer: int, fraction: float, at: Vector2) -> void: effects.on_hit(fraction, at))
 	terrain.barrier_broken.connect(func(_layer: int, payout: int, at: Vector2) -> void: effects.on_break(payout, at))

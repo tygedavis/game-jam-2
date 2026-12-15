@@ -46,7 +46,11 @@ func show_results(text: String) -> void:
 
 
 func _input(event: InputEvent) -> void:
-	if visible and Time.get_ticks_msec() - _opened_at_msec >= KEY_DELAY_MSEC and event is InputEventKey and event.pressed and not event.echo \
-			and event.physical_keycode in [KEY_SPACE, KEY_ENTER, KEY_KP_ENTER]:
-		get_viewport().set_input_as_handled()
+	if not visible or not (event is InputEventKey) or not event.pressed or event.echo \
+			or event.physical_keycode not in [KEY_SPACE, KEY_ENTER, KEY_KP_ENTER]:
+		return
+	# Consume the key during the delay too: left unhandled it reaches the focused button as
+	# ui_accept, which presses it on release and skips the summary anyway (#43).
+	get_viewport().set_input_as_handled()
+	if Time.get_ticks_msec() - _opened_at_msec >= KEY_DELAY_MSEC:
 		retry.emit()

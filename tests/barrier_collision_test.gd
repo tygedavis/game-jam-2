@@ -13,6 +13,8 @@ func _init() -> void:
 	await test_drill_blocked_and_digs()
 	await test_drill_moves_through_after_break()
 	await test_drill_overlapping_breaks_free()
+	await test_drill_overlapping_unbroken_can_leave()
+	await test_drill_flush_still_blocked()
 	quit(1 if _failed else 0)
 
 
@@ -106,5 +108,37 @@ func test_drill_overlapping_breaks_free() -> void:
 	var before := d.position.y
 	d._move_axis(Vector2(0, 10))
 	_check("drill: not stuck after the overlapped barrier breaks", d.position.y > before)
+	d.queue_free()
+	t.queue_free()
+
+
+## Issue #21: a drill already overlapping an unbroken wall (teleport, a bigger drill) must still be
+## able to move. Only the part of the step outside its current rect may be blocked.
+func test_drill_overlapping_unbroken_can_leave() -> void:
+	var t := _terrain()
+	var d := _drill(t, Vector2(0, 1280))
+	var start := d.position
+	d._move_axis(Vector2(0, -10))
+	_check("drill: overlapping an unbroken wall, can move up off it", d.position.y < start.y)
+	d.position = start
+	d._move_axis(Vector2(10, 0))
+	_check("drill: overlapping an unbroken wall, can move sideways", d.position.x > start.x)
+	d.position = start
+	d._move_axis(Vector2(0, 10))
+	_check("drill: overlapping an unbroken wall, can move down out of it", d.position.y > start.y)
+	_check("drill: the wall is still unbroken", t.barrier_alive(1))
+	d.queue_free()
+	t.queue_free()
+
+
+## Moving sideways first must not let a drill flush against a wall slip into it.
+func test_drill_flush_still_blocked() -> void:
+	var t := _terrain()
+	var d := _drill(t, Vector2(0, 1250))
+	d._move_axis(Vector2(0, 50))
+	var flush := d.position.y
+	d._move_axis(Vector2(5, 0))
+	d._move_axis(Vector2(0, 5))
+	_check("drill: flush above a wall, still blocked going down", d.position.y == flush)
 	d.queue_free()
 	t.queue_free()

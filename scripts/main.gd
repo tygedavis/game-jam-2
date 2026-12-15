@@ -209,14 +209,18 @@ func _on_chest_picked(index: int) -> void:
 
 
 func _try_spawn() -> void:
-	if DevMode.spawning_paused or enemy_defs.is_empty() or get_tree().get_nodes_in_group("enemies").size() >= max_enemies:
+	if DevMode.spawning_paused or get_tree().get_nodes_in_group("enemies").size() >= max_enemies:
+		return
+	# Skip empty slots in the inspector array (#32): a null def would crash the enemy.
+	var defs := enemy_defs.filter(func(d: EnemyDef) -> bool: return d != null)
+	if defs.is_empty():
 		return
 	# Underground, and never on the far side of an unbroken barrier.
 	var pos := terrain.find_spawn_position(drill.position, spawn_distance, min_spawn_distance)
 	if pos == Vector2.INF:
 		return
 	var enemy: Enemy = ENEMY_SCENE.instantiate()
-	enemy.setup(enemy_defs.pick_random(), terrain, drill)
+	enemy.setup(defs.pick_random(), terrain, drill)
 	enemy.position = pos
 	enemy.killed.connect(_on_enemy_killed)
 	add_child(enemy)

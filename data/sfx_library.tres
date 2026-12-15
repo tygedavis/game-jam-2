@@ -1,23 +1,31 @@
-[gd_resource type="Resource" script_class="SfxLibrary" format=3]
+[gd_resource type="Resource" script_class="SfxLibrary" format=3 uid="uid://brqn4h772pay2"]
 
-[ext_resource type="Script" path="res://scripts/data/sfx_library.gd" id="1"]
-[ext_resource type="Script" path="res://scripts/data/sfx_def.gd" id="2"]
+[ext_resource type="Script" uid="uid://cv5tlpj1g2cre" path="res://scripts/data/sfx_library.gd" id="1"]
+[ext_resource type="Script" uid="uid://ddi0qigo8dgdy" path="res://scripts/data/sfx_def.gd" id="2"]
+[ext_resource type="AudioStream" uid="uid://bdo7eeykqfxeo" path="res://assets/audio/sfx/gembreak.mp3" id="3_6n68d"]
+[ext_resource type="AudioStream" uid="uid://jgdui1ncit8c" path="res://assets/audio/sfx/dirtbreak.mp3" id="3_h87xx"]
+[ext_resource type="AudioStream" uid="uid://bot2p6vsqcbmf" path="res://assets/audio/sfx/gemcollectnew.wav" id="4_h87xx"]
+[ext_resource type="AudioStream" uid="uid://bn3lmrs74s7qw" path="res://assets/audio/sfx/Peashooter.mp3" id="5_kxy74"]
 
 [sub_resource type="Resource" id="SfxDef_dirt_break"]
 script = ExtResource("2")
 name = &"dirt_break"
-max_voices = 4
+streams = Array[AudioStream]([ExtResource("3_h87xx")])
+volume_db = -38.0
+random_pitch = 2.0
 min_interval = 0.05
 
 [sub_resource type="Resource" id="SfxDef_gem_collect"]
 script = ExtResource("2")
 name = &"gem_collect"
-max_voices = 4
+streams = Array[AudioStream]([ExtResource("4_h87xx")])
+volume_db = -16.0
 
 [sub_resource type="Resource" id="SfxDef_gem_break"]
 script = ExtResource("2")
 name = &"gem_break"
-max_voices = 4
+streams = Array[AudioStream]([ExtResource("3_6n68d")])
+volume_db = -16.0
 
 [sub_resource type="Resource" id="SfxDef_barrier_hit"]
 script = ExtResource("2")
@@ -33,6 +41,8 @@ max_voices = 2
 [sub_resource type="Resource" id="SfxDef_shoot"]
 script = ExtResource("2")
 name = &"shoot"
+streams = Array[AudioStream]([ExtResource("5_kxy74")])
+volume_db = -20.0
 max_voices = 6
 min_interval = 0.05
 

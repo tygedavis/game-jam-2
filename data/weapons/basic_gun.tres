@@ -1,24 +1,20 @@
-[gd_resource type="Resource" script_class="WeaponDef" load_steps=6 format=3]
+[gd_resource type="Resource" script_class="WeaponDef" format=3 uid="uid://boi8cyauxp2lx"]
 
-[ext_resource type="Script" path="res://scripts/weapons/weapon_def.gd" id="1"]
-[ext_resource type="Script" path="res://scripts/weapons/projectile_behavior.gd" id="2"]
-[ext_resource type="Script" path="res://scripts/weapons/cooldown_limiter.gd" id="3"]
+[ext_resource type="Script" uid="uid://bbes24yqc0vtq" path="res://scripts/weapons/weapon_def.gd" id="1"]
+[ext_resource type="Script" uid="uid://54oyhjueehum" path="res://scripts/weapons/projectile_behavior.gd" id="2"]
+[ext_resource type="Script" uid="uid://u7vaf7pksb3i" path="res://scripts/weapons/cooldown_limiter.gd" id="3"]
+[ext_resource type="Script" uid="uid://bn4y5v6eytrmn" path="res://scripts/weapons/upgrade_path.gd" id="4_nwof6"]
 
 [sub_resource type="Resource" id="Behavior"]
 script = ExtResource("2")
-speed = 600.0
 
 [sub_resource type="Resource" id="Limiter"]
 script = ExtResource("3")
-interval = 0.4
 
 [resource]
 script = ExtResource("1")
 display_name = "Basic Gun"
 description = "Fires a projectile toward the cursor."
-slot = 0
-damage = 10.0
 scales_with_drill_stats = true
 behavior = SubResource("Behavior")
 limiter = SubResource("Limiter")
-color = Color(1, 0.9, 0.4, 1)

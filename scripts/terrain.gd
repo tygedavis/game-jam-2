@@ -115,11 +115,11 @@ func layer_name(row: int) -> String:
 
 ## World y of the boundary between layer `layer - 1` and `layer` (where its barrier sits).
 func barrier_y(layer: int) -> float:
-	return float(layer * profile.layer_height * TILE)
+	return float(layer * profile.rows_per_layer() * TILE)
 
 
 func barrier_max_hp(layer: int) -> float:
-	return barrier_hp_multiplier * max_hp(layer * profile.layer_height - 1)
+	return barrier_hp_multiplier * max_hp(layer * profile.rows_per_layer() - 1)
 
 
 func barrier_payout(layer: int) -> int:
@@ -161,7 +161,7 @@ func barrier_fraction(layer: int) -> float:
 
 ## Layer of an unbroken barrier overlapping `rect`, or -1.
 func barrier_layer_in_rect(rect: Rect2) -> int:
-	var span := float(profile.layer_height * TILE)
+	var span := float(profile.rows_per_layer() * TILE)
 	var half := barrier_thickness * 0.5
 	var first := maxi(floori((rect.position.y - half) / span), 1)
 	var last := floori((rect.end.y + half) / span)
@@ -227,7 +227,7 @@ func find_spawn_position(player: Vector2, distance: float, min_distance: float, 
 
 ## World y of the first unbroken barrier strictly below `from_y`.
 func next_barrier_y(from_y: float) -> float:
-	var layer := maxi(floori(from_y / float(profile.layer_height * TILE)) + 1, 1)
+	var layer := maxi(floori(from_y / float(profile.rows_per_layer() * TILE)) + 1, 1)
 	while not barrier_alive(layer):
 		layer += 1
 	return barrier_y(layer)
@@ -265,7 +265,7 @@ func gem_exposed(cell: Vector2i) -> bool:
 ## Remaining durability of the gem in this tile as a fraction (1 = untouched).
 func gem_fraction(cell: Vector2i) -> float:
 	var def := gem_at(cell)
-	if def == null:
+	if def == null or def.durability <= 0.0:
 		return 0.0
 	return _gem_hp.get(cell, def.durability) / def.durability
 
@@ -318,13 +318,13 @@ func gem_at(cell: Vector2i) -> GemDef:
 	var layer := profile.layer_of(cell.y)
 	var total := 0.0
 	for t in gem_defs:
-		if t.min_layer <= layer:
-			total += t.weight
+		if t and t.min_layer <= layer:
+			total += maxf(t.weight, 0.0)
 	if total <= 0.0:
 		return null
 	var roll := ((_mix(h) % 100000) / 100000.0) * total
 	for t in gem_defs:
-		if t.min_layer > layer:
+		if t == null or t.min_layer > layer or t.weight <= 0.0:
 			continue
 		roll -= t.weight
 		if roll <= 0.0:
@@ -614,7 +614,7 @@ func _draw_buried_chest(canvas: CanvasItem, center: Vector2) -> void:
 
 ## Draws every unbroken barrier in view as a full-width metal plate; damage tints it toward red.
 func _draw_barriers() -> void:
-	var span := float(profile.layer_height * TILE)
+	var span := float(profile.rows_per_layer() * TILE)
 	var half := barrier_thickness * 0.5
 	var first := maxi(floori((_view.position.y - half) / span), 1)
 	var last := floori((_view.end.y + half) / span)
@@ -644,7 +644,7 @@ func _draw_preview() -> void:
 	draw_rect(Rect2(left * TILE, -GRASS_HEIGHT, cols * TILE, GRASS_HEIGHT), GRASS_COLOR)
 	var row := 0
 	for layer in PREVIEW_LAYERS:
-		var first := layer * profile.layer_height
+		var first := layer * profile.rows_per_layer()
 		draw_string(ThemeDB.fallback_font, Vector2(left * TILE, row * TILE - 4.0),
 			"Layer %d: %s (preview)" % [layer + 1, layer_name(first)], HORIZONTAL_ALIGNMENT_LEFT, -1, 14)
 		# Reuse the real tile drawing, shifted from the layer's real rows into the preview grid.

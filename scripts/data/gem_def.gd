@@ -6,18 +6,18 @@ extends Resource
 @export var display_name := "Gem"
 ## What it's worth (to the owner, later). Shown on the results screen.
 @export var value := 1
-## How much digging it takes to break the gem out once the dirt around it is gone.
-@export var durability := 20.0
-## Relative chance among the gems available at a depth.
-@export var weight := 1.0
+## How much digging it takes to break the gem out once the dirt around it is gone (above 0).
+@export_range(0.01, 1000, 0.01, "or_greater") var durability := 20.0
+## Relative chance among the gems available at a depth (0 = never; negative counts as 0).
+@export_range(0, 100, 0.01, "or_greater") var weight := 1.0
 ## Shallowest layer (0 = topsoil) where it can appear.
 @export var min_layer := 0
 ## Art, drawn centred in the tile it is buried in (tiles are 32x32 px; art is drawn at its own
 ## size). Drag a PNG here: a static image or a sprite sheet. If empty, a coloured dot is drawn.
 @export var sprite: Texture2D
 ## Sprite sheet layout: columns and rows (1 and 1 for a single static image).
-@export var sprite_hframes := 1
-@export var sprite_vframes := 1
+@export_range(1, 64, 1, "or_greater") var sprite_hframes := 1
+@export_range(1, 64, 1, "or_greater") var sprite_vframes := 1
 ## Sprite sheet animation speed, frames per second.
 @export var sprite_fps := 8.0
 ## Placeholder dot colour, used only when no sprite is set.
@@ -28,7 +28,7 @@ extends Resource
 ## Shown while the gem is being dug out. If empty, `sprite` is shown instead.
 @export var fracture_sheet: Texture2D
 ## Number of frames in `fracture_sheet`.
-@export var fracture_frames := 3
+@export_range(1, 64, 1, "or_greater") var fracture_frames := 3
 ## Shard pieces that fly out and are absorbed when the gem breaks (any number, usually 3).
 @export var shards: Array[Texture2D] = []
 
@@ -38,12 +38,15 @@ func draw_at(canvas: CanvasItem, center: Vector2, tile_size: float) -> void:
 	if sprite == null:
 		canvas.draw_circle(center, tile_size * 0.22, color)
 		return
-	var frames := maxi(sprite_hframes * sprite_vframes, 1)
+	# Guard against 0 typed into the inspector (#32): treat it as 1 instead of dividing by zero.
+	var cols := maxi(sprite_hframes, 1)
+	var rows := maxi(sprite_vframes, 1)
+	var frames := cols * rows
 	var frame := 0
 	if frames > 1 and sprite_fps > 0.0:
 		frame = int(Time.get_ticks_msec() / 1000.0 * sprite_fps) % frames
-	var cell := Vector2(sprite.get_width() / float(sprite_hframes), sprite.get_height() / float(sprite_vframes))
-	var src := Rect2(Vector2(frame % sprite_hframes, frame / sprite_hframes) * cell, cell)
+	var cell := Vector2(sprite.get_width() / float(cols), sprite.get_height() / float(rows))
+	var src := Rect2(Vector2(frame % cols, frame / cols) * cell, cell)
 	canvas.draw_texture_rect_region(sprite, Rect2(center - cell * 0.5, cell), src)
 
 

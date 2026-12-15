@@ -7,9 +7,13 @@ extends Node2D
 ## Dig power starts from the drill's own attack stats below (damage / interval) and is raised only by
 ## DrillUpgrades from chests (#124), which never change attacks. Weapon upgrades only change weapons.
 
+## Floor for `attack_interval`, so a 0 (typed in, or from an upgrade) can't make dig power
+## infinite or fire every frame (#32).
+const MIN_ATTACK_INTERVAL := 0.05
+
 @export var speed := 180.0
-## Seconds between attacks.
-@export var attack_interval := 0.4
+## Seconds between attacks (never treated as less than MIN_ATTACK_INTERVAL).
+@export_range(0.05, 10, 0.01, "or_greater") var attack_interval := 0.4
 ## Damage per attack.
 @export var attack_damage := 10.0
 ## How close (px) the drill must be to dirt, in the steering direction, to dig it.
@@ -200,7 +204,12 @@ func dig_power() -> float:
 	var bonus := 0.0
 	for upgrade in upgrades:
 		bonus += upgrade.dig_power_percent
-	return attack_damage / attack_interval * (1.0 + bonus)
+	return attack_damage / safe_attack_interval() * (1.0 + bonus)
+
+
+## `attack_interval`, never below MIN_ATTACK_INTERVAL.
+func safe_attack_interval() -> float:
+	return maxf(attack_interval, MIN_ATTACK_INTERVAL)
 
 
 func stacks_of_upgrade(upgrade: DrillUpgrade) -> int:

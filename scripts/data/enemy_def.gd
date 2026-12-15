@@ -14,8 +14,8 @@ extends Resource
 ## If empty, a coloured square is drawn instead.
 @export var sprite: Texture2D
 ## Sprite sheet layout: columns and rows (1 and 1 for a single static image).
-@export var sprite_hframes := 1
-@export var sprite_vframes := 1
+@export_range(1, 64, 1, "or_greater") var sprite_hframes := 1
+@export_range(1, 64, 1, "or_greater") var sprite_vframes := 1
 ## Sprite sheet animation speed, frames per second.
 @export var sprite_fps := 8.0
 ## Tick this if the art was drawn facing LEFT, so the game flips it the right way.

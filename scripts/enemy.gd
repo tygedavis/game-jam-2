@@ -42,8 +42,8 @@ func _ready() -> void:
 	add_to_group("enemies")
 	_sprite.visible = def.sprite != null
 	_sprite.texture = def.sprite
-	_sprite.hframes = def.sprite_hframes
-	_sprite.vframes = def.sprite_vframes
+	_sprite.hframes = maxi(def.sprite_hframes, 1)
+	_sprite.vframes = maxi(def.sprite_vframes, 1)
 	_sprite.fps = def.sprite_fps
 	# Spawn code doesn't know our size; make sure a big enemy doesn't start inside a barrier wall.
 	if terrain != null and target != null:

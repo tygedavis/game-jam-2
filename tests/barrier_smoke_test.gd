@@ -18,6 +18,8 @@ func _init() -> void:
 	root.add_child(main)
 	await process_frame
 	var terrain: Terrain = main.get_node("Terrain")
+	var effects: Node = main.get_children().filter(func(n: Node) -> bool: return n is BarrierEffects)[0]
+	_check("smoke: barrier flash draws under the drill (#25)", effects.get_index() < main.get_node("Drill").get_index())
 	var before: int = main._gem_value
 	terrain.damage_barrier(1, terrain.barrier_max_hp(1) * 0.5, 0.0)
 	await process_frame

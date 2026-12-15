@@ -33,7 +33,7 @@ func damage(drill: Drill) -> float:
 ## Call every physics frame. `aim` must be non-zero. Returns true if the weapon fired this frame.
 func update(drill: Drill, delta: float, wants_fire: bool, aim: Vector2) -> bool:
 	if def.scales_with_drill_stats and limiter is CooldownLimiter:
-		(limiter as CooldownLimiter).interval = drill.attack_interval
+		(limiter as CooldownLimiter).interval = drill.safe_attack_interval()
 	if limiter.update(delta, wants_fire):
 		behavior.fire(drill, self, aim, delta)
 		return true

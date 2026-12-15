@@ -4,8 +4,8 @@ extends Resource
 ## Formula for the endless ground. Any layer without a LayerDef override uses this,
 ## so deeper layers need no data files.
 
-## Rows per depth layer.
-@export var layer_height := 40
+## Rows per depth layer (at least 1).
+@export_range(1, 1000, 1, "or_greater") var layer_height := 40
 ## Tile HP in layer 0.
 @export var base_hp := 10.0
 ## HP multiplier for each deeper layer (tile_hp = base_hp * hp_growth ^ layer).
@@ -22,8 +22,13 @@ extends Resource
 @export var tile_variants := 1
 
 
+## `layer_height`, never below 1 (a 0 typed into the inspector would divide by zero, #32).
+func rows_per_layer() -> int:
+	return maxi(layer_height, 1)
+
+
 func layer_of(row: int) -> int:
-	return maxi(row, 0) / layer_height
+	return maxi(row, 0) / rows_per_layer()
 
 
 func hp_for_layer(layer: int) -> float:

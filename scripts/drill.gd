@@ -7,9 +7,13 @@ extends Node2D
 ## Dig power starts from the drill's own attack stats below (damage / interval) and is raised only by
 ## DrillUpgrades from chests (#124), which never change attacks. Weapon upgrades only change weapons.
 
+## Floor for `attack_interval`, so a 0 (typed in, or from an upgrade) can't make dig power
+## infinite or fire every frame (#32).
+const MIN_ATTACK_INTERVAL := 0.05
+
 @export var speed := 180.0
-## Seconds between attacks.
-@export var attack_interval := 0.4
+## Seconds between attacks (never treated as less than MIN_ATTACK_INTERVAL).
+@export_range(0.05, 10, 0.01, "or_greater") var attack_interval := 0.4
 ## Damage per attack.
 @export var attack_damage := 10.0
 ## How close (px) the drill must be to dirt, in the steering direction, to dig it.
@@ -190,9 +194,25 @@ func _blocked(center: Vector2) -> bool:
 
 
 ## True if moving from the current position to `center` would touch an unbroken barrier. Checks the
-## whole path, so a step larger than the wall's thickness (frame hitches) can't skip it.
+## whole path, so a step larger than the wall's thickness (frame hitches) can't skip it. Only the
+## part of the path outside the current rect counts, so a drill already overlapping a wall (teleport,
+## a bigger drill) can still move off it (#21).
 func _crosses_barrier(center: Vector2) -> bool:
-	return terrain.barrier_layer_in_rect(rect().merge(Rect2(center - _half, _half * 2.0))) >= 1
+	var now := rect()
+	var path := now.merge(Rect2(center - _half, _half * 2.0))
+	var dy := center.y - position.y
+	if dy != 0.0:
+		var top := now.end.y if dy > 0.0 else path.position.y
+		if terrain.barrier_layer_in_rect(Rect2(path.position.x, top, path.size.x, absf(dy))) >= 1:
+			return true
+	var dx := center.x - position.x
+	if dx != 0.0:
+		# Walls span the full width, so a sideways strip only hits the wall the drill is already in.
+		var left := now.end.x if dx > 0.0 else path.position.x
+		var layer := terrain.barrier_layer_in_rect(Rect2(left, path.position.y, absf(dx), path.size.y))
+		if layer >= 1 and layer != terrain.barrier_layer_in_rect(now):
+			return true
+	return false
 
 
 ## Dirt damage per second while digging: the base (damage / interval) raised by drill upgrades.
@@ -200,7 +220,12 @@ func dig_power() -> float:
 	var bonus := 0.0
 	for upgrade in upgrades:
 		bonus += upgrade.dig_power_percent
-	return attack_damage / attack_interval * (1.0 + bonus)
+	return attack_damage / safe_attack_interval() * (1.0 + bonus)
+
+
+## `attack_interval`, never below MIN_ATTACK_INTERVAL.
+func safe_attack_interval() -> float:
+	return maxf(attack_interval, MIN_ATTACK_INTERVAL)
 
 
 func stacks_of_upgrade(upgrade: DrillUpgrade) -> int:

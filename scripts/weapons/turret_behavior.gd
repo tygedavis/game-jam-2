@@ -21,6 +21,23 @@ const BASE_GUN := preload("res://data/weapons/basic_gun.tres")
 ## How many enemies a turret shot passes through before the next one stops it (0 = none; the
 ## Tortoise path's Piercing Rounds sets 2, so the third enemy is the one that stops it).
 @export var pierce_count := 0
+## How many mini turrets the turret splits into when it is destroyed (0 = none; the Hydra path
+## sets 3, #151). Minis never split again.
+@export var split_count := 0
+## A mini turret's lifetime, as a fraction of the main turret's full `lifetime`.
+@export var mini_health_fraction := 0.5
+## Multiplies a mini turret's fire rate (Hydra's Rapid Minis).
+@export var mini_fire_rate := 1.0
+## Whether each mini turret destroyed makes the remaining ones shoot faster (Hydra's Rally).
+@export var mini_rally := false
+## How much faster, as a multiplier, for each mini lost while `mini_rally` is on.
+@export var mini_rally_boost := 1.25
+## Whether a destroyed mini turret explodes (Hydra's Parting Blast).
+@export var mini_explodes := false
+## Damage that explosion deals to each enemy in range.
+@export var mini_explosion_damage := 12.0
+## Radius of that explosion, in pixels.
+@export var mini_explosion_radius := 48.0
 
 
 func fire(drill: Drill, _weapon: Weapon, _aim: Vector2, _delta: float) -> void:

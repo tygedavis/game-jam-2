@@ -1,4 +1,4 @@
-[gd_resource type="Resource" script_class="WeaponDef" load_steps=20 format=3]
+[gd_resource type="Resource" script_class="WeaponDef" load_steps=36 format=3]
 
 [ext_resource type="Script" path="res://scripts/weapons/weapon_def.gd" id="1"]
 [ext_resource type="Script" path="res://scripts/weapons/turret_behavior.gd" id="2"]
@@ -80,6 +80,67 @@ description = "A tanky, hard-hitting turret."
 entering = SubResource("TortoiseEnter")
 pool = Array[ExtResource("5")]([SubResource("TortoiseDamage"), SubResource("TortoisePierce"), SubResource("TortoiseLife")])
 
+[sub_resource type="Resource" id="HydraSplit"]
+script = ExtResource("6")
+property = "split_count"
+operation = 2
+value = 3
+
+[sub_resource type="Resource" id="HydraCooldown"]
+script = ExtResource("6")
+target = 1
+property = "interval"
+value = 0.5
+
+[sub_resource type="Resource" id="HydraEnter"]
+script = ExtResource("5")
+display_name = "Path of the Hydra"
+description = "When destroyed, the turret splits into 3 mini turrets with half its health. Cooldown +50%."
+changes = Array[ExtResource("6")]([SubResource("HydraSplit"), SubResource("HydraCooldown")])
+
+[sub_resource type="Resource" id="HydraRateChange"]
+script = ExtResource("6")
+property = "mini_fire_rate"
+value = 0.1
+
+[sub_resource type="Resource" id="HydraRate"]
+script = ExtResource("5")
+display_name = "Rapid Minis"
+description = "Mini turrets fire 10% faster."
+max_stacks = 5
+changes = Array[ExtResource("6")]([SubResource("HydraRateChange")])
+
+[sub_resource type="Resource" id="HydraRallyChange"]
+script = ExtResource("6")
+property = "mini_rally"
+operation = 2
+value = 1.0
+
+[sub_resource type="Resource" id="HydraRally"]
+script = ExtResource("5")
+display_name = "Rally"
+description = "When a mini turret is destroyed, the others shoot 25% faster."
+changes = Array[ExtResource("6")]([SubResource("HydraRallyChange")])
+
+[sub_resource type="Resource" id="HydraBlastChange"]
+script = ExtResource("6")
+property = "mini_explodes"
+operation = 2
+value = 1.0
+
+[sub_resource type="Resource" id="HydraBlast"]
+script = ExtResource("5")
+display_name = "Parting Blast"
+description = "A destroyed mini turret explodes, hurting enemies close by."
+changes = Array[ExtResource("6")]([SubResource("HydraBlastChange")])
+
+[sub_resource type="Resource" id="Hydra"]
+script = ExtResource("4")
+display_name = "Path of the Hydra"
+description = "One turret becomes many."
+entering = SubResource("HydraEnter")
+pool = Array[ExtResource("5")]([SubResource("HydraRate"), SubResource("HydraRally"), SubResource("HydraBlast")])
+
 [resource]
 script = ExtResource("1")
 display_name = "Turret"
@@ -87,5 +148,5 @@ description = "Drops a turret behind you that shoots the nearest enemy and draws
 slot = 1
 behavior = SubResource("Behavior")
 limiter = SubResource("Limiter")
-upgrade_paths = Array[ExtResource("4")]([SubResource("Tortoise")])
+upgrade_paths = Array[ExtResource("4")]([SubResource("Tortoise"), SubResource("Hydra")])
 color = Color(0.6, 0.65, 0.7, 1)

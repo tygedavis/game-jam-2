@@ -38,6 +38,7 @@ func _initialize() -> void:
 	_test_ignite()
 	_test_enemy_burn()
 	_test_volcano()
+	_test_volcano_gems_and_tank()
 	_test_volcano_straight_down_barrier()
 	_test_no_leaks()
 	quit(1 if _failed else 0)
@@ -92,30 +93,30 @@ func _test_paths_exist() -> void:
 	var offer := Weapon.create(_def()).next_offer(RandomNumberGenerator.new(), 1)
 	check("first offer is the choice between them", offer.size() == 2)
 	check("Dragon pool: range, damage, ignite", _path("Path of the Dragon").pool.size() == 3)
-	check("Volcano pool: wider cone", _path("Path of the Volcano").pool.size() == 1)
+	check("Volcano pool: wider cone, gem breaking, bigger tank", _path("Path of the Volcano").pool.size() == 3)
+	var caps := {"Longer Flame": 5, "Hotter Flame": 5, "Ignite": 1, "Wider Flame": 5, "Gem Breaker": 1, "Bigger Tank": 4}
 	var caps_ok := true
 	for p in paths:
 		for u in p.pool:
-			if u.display_name != "Ignite":
-				caps_ok = caps_ok and u.max_stacks == 3
-	check("stackable upgrades cap at 3", caps_ok and _pool_entry(_path("Path of the Dragon"), "Ignite").max_stacks == 1)
+			caps_ok = caps_ok and caps.get(u.display_name, -1) == u.max_stacks
+	check("stack caps match Notion (5, 5, once, 5, once, 4)", caps_ok)
 
 
 func _test_dragon() -> void:
 	var w := Weapon.create(_def())
 	var dragon := _path("Path of the Dragon")
 	w.apply(dragon)
-	check("Dragon entering: +5% enemy damage", is_equal_approx(_flame(w).enemy_damage_per_second, 30.0 * 1.05))
+	check("Dragon entering: +10% enemy damage", is_equal_approx(_flame(w).enemy_damage_per_second, 30.0 * 1.1))
 	check("Dragon does not burn dirt", not _flame(w).burns_dirt)
 	var range_up := _pool_entry(dragon, "Longer Flame")
 	var hotter := _pool_entry(dragon, "Hotter Flame")
-	for i in 3:
+	for i in 5:
 		w.apply(range_up)
 		w.apply(hotter)
-	check("range stacks to +30%, cone angle unchanged", is_equal_approx(_flame(w).range_px, 96.0 * 1.3) \
+	check("range stacks to +50%, cone angle unchanged", is_equal_approx(_flame(w).range_px, 96.0 * 1.5) \
 		and is_equal_approx(_flame(w).cone_half_angle_degrees, 25.0))
-	check("damage stacks add to the entering bonus (+20%)", is_equal_approx(_flame(w).enemy_damage_per_second, 30.0 * 1.2))
-	check("a 4th stack is refused", not w.apply(range_up) and not w.apply(hotter))
+	check("damage stacks add to the entering bonus (+60%)", is_equal_approx(_flame(w).enemy_damage_per_second, 30.0 * 1.6))
+	check("a 6th stack is refused", not w.apply(range_up) and not w.apply(hotter))
 
 
 func _test_ignite() -> void:
@@ -175,14 +176,19 @@ func _test_volcano() -> void:
 	check("Volcano entering: the flame burns dirt", _flame(w).burns_dirt)
 	check("Volcano entering: enemy damage -25%", is_equal_approx(_flame(w).enemy_damage_per_second, 30.0 * 0.75))
 	var cone := _pool_entry(volcano, "Wider Flame")
-	for i in 3:
+	for i in 5:
 		w.apply(cone)
-	check("cone widens 5% per stack (3 stacks)", is_equal_approx(_flame(w).cone_half_angle_degrees, 25.0 * 1.15))
+	check("cone widens 5% per stack (5 stacks)", is_equal_approx(_flame(w).cone_half_angle_degrees, 25.0 * 1.25))
+	w.apply(_pool_entry(volcano, "Gem Breaker"))
+	for i in 4:
+		w.apply(_pool_entry(volcano, "Bigger Tank"))
 	check("with Volcano's pool capped, only switching to Dragon is offered", not w.is_maxed() \
 		and w.next_offer(RandomNumberGenerator.new(), 1) == [_path("Path of the Dragon")])
 	w.apply(_path("Path of the Dragon"))
-	check("switching to Dragon starts over: no dirt burning, Dragon's +5% only, base cone", not _flame(w).burns_dirt \
-		and is_equal_approx(_flame(w).enemy_damage_per_second, 30.0 * 1.05) and is_equal_approx(_flame(w).cone_half_angle_degrees, 25.0))
+	check("switching to Dragon starts over: no dirt burning, Dragon's +10% only, base cone", not _flame(w).burns_dirt \
+		and is_equal_approx(_flame(w).enemy_damage_per_second, 30.0 * 1.1) and is_equal_approx(_flame(w).cone_half_angle_degrees, 25.0))
+	check("switching drops gem breaking and the bigger tank", not _flame(w).burns_gems \
+		and is_equal_approx((w.limiter as FuelLimiter).capacity, 2.0))
 	w.apply(volcano)
 	check("switching back to Volcano starts it at level 1 again", w.stacks_of(cone) == 0 and is_equal_approx(_flame(w).cone_half_angle_degrees, 25.0) \
 		and _flame(w).burns_dirt)
@@ -194,6 +200,45 @@ func _test_volcano() -> void:
 	check("base flame leaves dirt alone", is_equal_approx(t._hp_at(Vector2i(1, 6)), t.max_hp(6)))
 	w.update(d, 1.0, true, Vector2.RIGHT)
 	check("Volcano flame damages dirt", t._hp_at(Vector2i(1, 6)) < t.max_hp(6))
+	d.free()
+	t.free()
+
+
+func _test_volcano_gems_and_tank() -> void:
+	var volcano := _path("Path of the Volcano")
+	var w := Weapon.create(_def())
+	w.apply(volcano)
+	check("Volcano starts without gem breaking", not _flame(w).burns_gems)
+	w.apply(_pool_entry(volcano, "Gem Breaker"))
+	check("Gem Breaker turns gem breaking on", _flame(w).burns_gems)
+	var tank := _pool_entry(volcano, "Bigger Tank")
+	var fuel := w.limiter as FuelLimiter
+	for i in 4:
+		w.apply(tank)
+	check("tank grows 10% per stack, recharge rate unchanged", is_equal_approx(fuel.capacity, 2.0 * 1.4) \
+		and is_equal_approx(fuel.recharge_per_second, 0.5) and is_equal_approx(fuel.drain_per_second, 1.0))
+	check("a 5th Bigger Tank is refused", not w.apply(tank))
+
+	var t := _terrain()
+	var gem := GemDef.new()
+	gem.durability = 10.0
+	t.gem_defs = [gem] as Array[GemDef]
+	t.gem_chance = 1.0
+	var gem_cell := Vector2i(1, 6)
+	check("control: a gem is buried at the test cell", t.gem_at(gem_cell) != null)
+	var d := _drill(t, Vector2(16, 208))
+	var plain := Weapon.create(_def())
+	plain.apply(volcano)
+	(plain.behavior as FlamethrowerBehavior).dirt_damage_per_second = 1.0e9
+	(w.behavior as FlamethrowerBehavior).dirt_damage_per_second = 1.0e9
+	var broken := []
+	t.gem_broken.connect(func(_def: GemDef, _at: Vector2) -> void: broken.append(1))
+	for i in 20:
+		plain.update(d, 0.25, true, Vector2.RIGHT)
+	check("Volcano without Gem Breaker never breaks a gem", broken.is_empty() and t.gem_exposed(gem_cell))
+	for i in 20:
+		w.update(d, 0.25, true, Vector2.RIGHT)
+	check("with Gem Breaker the flame breaks an exposed gem", not broken.is_empty())
 	d.free()
 	t.free()
 

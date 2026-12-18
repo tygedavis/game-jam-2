@@ -10,6 +10,10 @@ extends WeaponBehavior
 @export var radius_px := 80.0
 ## Starting knockback speed given to each enemy, in pixels per second (see Enemy.knock_back).
 @export var push_speed := 480.0
+## Damage an enemy takes when the push slams it into dirt (the Path of the Tsunami, #148). 0 = none.
+@export var slam_damage := 0.0
+## Damage the struck dirt takes from that slam (Tsunami's Breaking Wave). 0 = none.
+@export var slam_dirt_damage := 0.0
 ## Whether this is a constant damaging field (Discordant) instead of a knockback pulse.
 @export var aura := false
 ## Damage per second to each enemy in the field, while `aura` is on. The pulse itself deals none.
@@ -42,6 +46,8 @@ func fire(drill: Drill, _weapon: Weapon, _aim: Vector2, delta: float) -> void:
 			away = Vector2(drill.facing)
 		if node.has_method("knock_back"):
 			node.knock_back(away.normalized() * push_speed)
+			if slam_damage > 0.0 and node.has_method("arm_slam"):
+				node.arm_slam(slam_damage, slam_dirt_damage)
 	var pulse := SonicPulse.new()
 	pulse.position = origin
 	pulse.radius = radius_px

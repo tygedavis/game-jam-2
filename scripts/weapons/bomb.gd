@@ -12,6 +12,12 @@ var fuse := 0.0
 var radius := 0.0
 var dirt_damage := 0.0
 var enemy_damage := 0.0
+var cross := false
+var arm_length := 0.0
+var arm_width := 0.0
+var end_blasts := false
+var end_blast_radius := 0.0
+var end_blast_damage := 0.0
 var pull_seconds := 0.0
 var pull_radius := 0.0
 var pull_speed := 0.0
@@ -27,6 +33,12 @@ func setup(ground: Terrain, at: Vector2, tuning: BombBehavior) -> void:
 	radius = tuning.radius_px
 	dirt_damage = tuning.dirt_damage
 	enemy_damage = tuning.enemy_damage
+	cross = tuning.cross
+	arm_length = tuning.arm_length_px
+	arm_width = tuning.arm_width_px
+	end_blasts = tuning.cross and tuning.end_blasts
+	end_blast_radius = tuning.end_blast_radius_px
+	end_blast_damage = tuning.end_blast_damage
 	pull_seconds = tuning.pull_seconds
 	pull_radius = tuning.radius_px * tuning.pull_radius_scale
 	pull_speed = tuning.pull_speed
@@ -73,9 +85,81 @@ func explode() -> void:
 	if exploded:
 		return
 	exploded = true
-	_blast_dirt()
-	_blast_enemies()
+	if cross:
+		_blast_cross()
+	else:
+		_blast_dirt()
+		_blast_enemies()
 	queue_redraw()
+
+
+## The two bars of the cross, centered on the bomb: one long sideways, one long up and down.
+func cross_bars() -> Array[Rect2]:
+	return [
+		Rect2(position.x - arm_length, position.y - arm_width * 0.5, arm_length * 2.0, arm_width),
+		Rect2(position.x - arm_width * 0.5, position.y - arm_length, arm_width, arm_length * 2.0),
+	]
+
+
+## The center of each arm's end, where a Star Burst goes off.
+func arm_ends() -> Array[Vector2]:
+	return [position + Vector2(arm_length, 0), position - Vector2(arm_length, 0), \
+		position + Vector2(0, arm_length), position - Vector2(0, arm_length)]
+
+
+## The Supernova blast (#144): dirt and enemies under either bar, plus a small circle at each arm's
+## end with Star Burst. A tile counts if the bar overlaps it at all.
+func _blast_cross() -> void:
+	var bars := cross_bars()
+	var min_cell := terrain.world_to_cell(position - Vector2(arm_length, arm_length))
+	var max_cell := terrain.world_to_cell(position + Vector2(arm_length, arm_length))
+	for y in range(min_cell.y, max_cell.y + 1):
+		for x in range(min_cell.x, max_cell.x + 1):
+			var cell := Vector2i(x, y)
+			if not terrain.is_dirt(cell):
+				continue
+			var tile := Rect2(Vector2(cell) * Terrain.TILE, Vector2(Terrain.TILE, Terrain.TILE))
+			if bars.any(func(bar: Rect2) -> bool: return bar.intersects(tile)):
+				_damage_dirt(cell)
+	for node in get_tree().get_nodes_in_group("enemies"):
+		if node.has_method("is_dying") and node.is_dying():
+			continue
+		var box: Rect2 = node.rect()
+		if bars.any(func(bar: Rect2) -> bool: return bar.intersects(box)):
+			node.take_damage(enemy_damage)
+	if end_blasts:
+		for end in arm_ends():
+			_end_blast(end)
+
+
+## One small circular blast at `center`: dirt tiles it touches and enemies in it.
+func _end_blast(center: Vector2) -> void:
+	var reach := Vector2(end_blast_radius, end_blast_radius)
+	var min_cell := terrain.world_to_cell(center - reach)
+	var max_cell := terrain.world_to_cell(center + reach)
+	for y in range(min_cell.y, max_cell.y + 1):
+		for x in range(min_cell.x, max_cell.x + 1):
+			var cell := Vector2i(x, y)
+			if not terrain.is_dirt(cell):
+				continue
+			var tile := Rect2(Vector2(cell) * Terrain.TILE, Vector2(Terrain.TILE, Terrain.TILE))
+			if center.distance_to(center.clamp(tile.position, tile.end)) <= end_blast_radius:
+				_damage_dirt(cell)
+	for node in get_tree().get_nodes_in_group("enemies"):
+		if node.has_method("is_dying") and node.is_dying():
+			continue
+		var box: Rect2 = node.rect()
+		if center.distance_to(center.clamp(box.position, box.end)) <= end_blast_radius:
+			node.take_damage(end_blast_damage)
+
+
+## Damages one dirt tile, unless an unbroken barrier lies between it and the bomb.
+func _damage_dirt(cell: Vector2i) -> void:
+	var center := (Vector2(cell) + Vector2(0.5, 0.5)) * Terrain.TILE
+	# Grown a little so a line straight up or down (zero width) still meets the barrier.
+	if terrain.barrier_layer_in_rect(Rect2(position, Vector2.ZERO).expand(center).grow(0.5)) >= 1:
+		return # an unbroken barrier shields what is behind it
+	terrain.damage(cell, dirt_damage, false)
 
 
 func _blast_dirt() -> void:
@@ -90,10 +174,7 @@ func _blast_dirt() -> void:
 			var center := (Vector2(cell) + Vector2(0.5, 0.5)) * Terrain.TILE
 			if position.distance_to(center) > radius:
 				continue
-			# Grown a little so a line straight up or down (zero width) still meets the barrier.
-			if terrain.barrier_layer_in_rect(Rect2(position, Vector2.ZERO).expand(center).grow(0.5)) >= 1:
-				continue # an unbroken barrier shields what is behind it
-			terrain.damage(cell, dirt_damage, false)
+			_damage_dirt(cell)
 
 
 func _blast_enemies() -> void:
@@ -107,6 +188,14 @@ func _blast_enemies() -> void:
 
 
 func _draw() -> void:
+	if exploded and cross:
+		var fade := 1.0 - clampf(_since_blast / BLAST_SHOW, 0.0, 1.0)
+		for bar in cross_bars():
+			draw_rect(Rect2(bar.position - position, bar.size), Color(1.0, 0.6, 0.2, 0.6 * fade))
+		if end_blasts:
+			for end in arm_ends():
+				draw_circle(end - position, end_blast_radius, Color(1.0, 0.85, 0.3, 0.6 * fade))
+		return
 	if exploded:
 		var t := clampf(_since_blast / BLAST_SHOW, 0.0, 1.0)
 		draw_arc(Vector2.ZERO, radius * (0.6 + 0.4 * t), 0.0, TAU, 32, Color(1.0, 0.6, 0.2, 1.0 - t), 3.0)

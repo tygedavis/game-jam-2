@@ -125,10 +125,10 @@ func _test_mixed_offer() -> void:
 	var d := _drill()
 	var flame: WeaponDef = load("res://data/weapons/flamethrower.tres")
 	d.equip(flame)
-	d.secondary.apply(flame.upgrade_paths[1]) # Volcano: 1 pool upgrade + switch to Dragon
+	d.secondary.apply(flame.upgrade_paths[1]) # Volcano: its pool upgrades + switch to Dragon
 	var secondaries := ChestOffer.catalog_secondaries()
 	var candidates := d.secondary.upgrade_candidates()
-	check("upgrade candidates are the path's pool plus the other path", candidates.size() == 2 \
+	check("upgrade candidates are the path's pool plus the other path", candidates.size() == flame.upgrade_paths[1].pool.size() + 1 \
 		and candidates.has(flame.upgrade_paths[0]) and flame.upgrade_paths[1].pool.has(candidates[0]))
 	var with_upgrade := 0
 	var without_upgrade := 0

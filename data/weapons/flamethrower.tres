@@ -1,4 +1,4 @@
-[gd_resource type="Resource" script_class="WeaponDef" load_steps=24 format=3]
+[gd_resource type="Resource" script_class="WeaponDef" load_steps=28 format=3]
 
 [ext_resource type="Script" path="res://scripts/weapons/weapon_def.gd" id="1"]
 [ext_resource type="Script" path="res://scripts/weapons/flamethrower_behavior.gd" id="2"]
@@ -16,12 +16,12 @@ script = ExtResource("3")
 [sub_resource type="Resource" id="DragonEnterDamage"]
 script = ExtResource("6")
 property = "enemy_damage_per_second"
-value = 0.05
+value = 0.1
 
 [sub_resource type="Resource" id="DragonEnter"]
 script = ExtResource("5")
 display_name = "Path of the Dragon"
-description = "+5% flame damage to enemies."
+description = "+10% flame damage to enemies."
 changes = Array[ExtResource("6")]([SubResource("DragonEnterDamage")])
 
 [sub_resource type="Resource" id="DragonRangeChange"]
@@ -33,19 +33,19 @@ value = 0.1
 script = ExtResource("5")
 display_name = "Longer Flame"
 description = "+10% flame range (same cone angle)."
-max_stacks = 3
+max_stacks = 5
 changes = Array[ExtResource("6")]([SubResource("DragonRangeChange")])
 
 [sub_resource type="Resource" id="DragonDamageChange"]
 script = ExtResource("6")
 property = "enemy_damage_per_second"
-value = 0.05
+value = 0.1
 
 [sub_resource type="Resource" id="DragonDamage"]
 script = ExtResource("5")
 display_name = "Hotter Flame"
-description = "+5% flame damage to enemies."
-max_stacks = 3
+description = "+10% flame damage to enemies."
+max_stacks = 5
 changes = Array[ExtResource("6")]([SubResource("DragonDamageChange")])
 
 [sub_resource type="Resource" id="IgniteChange"]
@@ -93,15 +93,40 @@ value = 0.05
 script = ExtResource("5")
 display_name = "Wider Flame"
 description = "Widens the flame's cone by 5%."
-max_stacks = 3
+max_stacks = 5
 changes = Array[ExtResource("6")]([SubResource("VolcanoConeChange")])
+
+[sub_resource type="Resource" id="VolcanoGemsChange"]
+script = ExtResource("6")
+property = "burns_gems"
+operation = 2
+value = 1.0
+
+[sub_resource type="Resource" id="VolcanoGems"]
+script = ExtResource("5")
+display_name = "Gem Breaker"
+description = "The flame can now damage and break gems too."
+changes = Array[ExtResource("6")]([SubResource("VolcanoGemsChange")])
+
+[sub_resource type="Resource" id="VolcanoTankChange"]
+script = ExtResource("6")
+target = 1
+property = "capacity"
+value = 0.1
+
+[sub_resource type="Resource" id="VolcanoTank"]
+script = ExtResource("5")
+display_name = "Bigger Tank"
+description = "+10% fuel. Recharge speed is unchanged, so a full refill takes 10% longer."
+max_stacks = 4
+changes = Array[ExtResource("6")]([SubResource("VolcanoTankChange")])
 
 [sub_resource type="Resource" id="Volcano"]
 script = ExtResource("4")
 display_name = "Path of the Volcano"
 description = "Utility: burn through the ground."
 entering = SubResource("VolcanoEnter")
-pool = Array[ExtResource("5")]([SubResource("VolcanoCone")])
+pool = Array[ExtResource("5")]([SubResource("VolcanoCone"), SubResource("VolcanoGems"), SubResource("VolcanoTank")])
 
 [resource]
 script = ExtResource("1")

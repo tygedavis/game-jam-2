@@ -179,8 +179,8 @@ func _test_reentering_refused() -> void:
 	w.apply(tortoise)
 	w.apply(_entry(tortoise, "Piercing Rounds"))
 	check("re-picking the current path is refused and changes nothing", not w.apply(tortoise) and _tur(w).pierce_count == 2)
-	check("with one path and a maxed-out-or-not pool, there is nothing to switch to", w.other_paths().is_empty())
-	check("the tortoise-only weapon still offers its pool picks", not w.next_offer(RandomNumberGenerator.new(), 3).is_empty())
+	check("the only other path to switch to is the Hydra", w.other_paths().size() == 1 and w.other_paths()[0].display_name == "Path of the Hydra")
+	check("the offer lists pool picks and the switch", not w.next_offer(RandomNumberGenerator.new(), 3).is_empty())
 
 
 func _test_no_leaks() -> void:

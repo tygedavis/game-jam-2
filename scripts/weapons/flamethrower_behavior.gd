@@ -2,8 +2,9 @@ class_name FlamethrowerBehavior
 extends WeaponBehavior
 ## A short-range cone of fire that hurts enemies continuously while held.
 ## The base flamethrower does not touch dirt. With `burns_dirt` on (the Path of the Volcano upgrade,
-## #12) it also burns dirt through any thickness, up to range. It never collects: gems are left for
-## the player to mine, and it cannot burn through an unbroken barrier.
+## #12) it also burns dirt through any thickness, up to range. The base flame leaves gems alone for
+## the player to mine; only the Volcano's Gem Breaker upgrade (`burns_gems`, #152) breaks them. It
+## cannot burn through an unbroken barrier.
 
 ## How far the flame reaches, in pixels.
 @export var range_px := 96.0
@@ -11,6 +12,9 @@ extends WeaponBehavior
 @export var cone_half_angle_degrees := 25.0
 ## Whether the flame burns dirt. Off for the base flamethrower; an upgrade turns it on.
 @export var burns_dirt := false
+## Whether the flame also damages and breaks exposed gems in the cone (needs `burns_dirt`). Off for the
+## base flamethrower; the Path of the Volcano's Gem Breaker upgrade turns it on.
+@export var burns_gems := false
 ## Damage per second to dirt tiles in the cone, when `burns_dirt` is on. Fixed here, not buffed by primary upgrades.
 @export var dirt_damage_per_second := 60.0
 ## Damage per second to enemies in the cone.
@@ -49,7 +53,7 @@ func _burn_dirt(terrain: Terrain, origin: Vector2, direction: Vector2, half_angl
 	for y in range(min_cell.y, max_cell.y + 1):
 		for x in range(min_cell.x, max_cell.x + 1):
 			var cell := Vector2i(x, y)
-			if not terrain.is_dirt(cell):
+			if not terrain.is_dirt(cell) and not (burns_gems and terrain.gem_exposed(cell)):
 				continue
 			var center := (Vector2(cell) + Vector2(0.5, 0.5)) * Terrain.TILE
 			if not _in_flame(origin, center, direction, half_angle):
@@ -57,7 +61,7 @@ func _burn_dirt(terrain: Terrain, origin: Vector2, direction: Vector2, half_angl
 			# Grown a little so a line straight up or down (zero width) still meets the barrier.
 			if terrain.barrier_layer_in_rect(Rect2(origin, Vector2.ZERO).expand(center).grow(0.5)) >= 1:
 				continue # an unbroken barrier is in the way
-			terrain.damage(cell, dirt_damage_per_second * delta, false)
+			terrain.damage(cell, dirt_damage_per_second * delta, burns_gems)
 
 
 func _in_flame(origin: Vector2, point: Vector2, direction: Vector2, half_angle: float) -> bool:

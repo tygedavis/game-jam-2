@@ -1,8 +1,11 @@
-[gd_resource type="Resource" script_class="WeaponDef" load_steps=6 format=3]
+[gd_resource type="Resource" script_class="WeaponDef" load_steps=20 format=3]
 
 [ext_resource type="Script" path="res://scripts/weapons/weapon_def.gd" id="1"]
 [ext_resource type="Script" path="res://scripts/weapons/turret_behavior.gd" id="2"]
 [ext_resource type="Script" path="res://scripts/weapons/cooldown_limiter.gd" id="3"]
+[ext_resource type="Script" path="res://scripts/weapons/upgrade_path.gd" id="4"]
+[ext_resource type="Script" path="res://scripts/weapons/weapon_upgrade.gd" id="5"]
+[ext_resource type="Script" path="res://scripts/weapons/weapon_stat_change.gd" id="6"]
 
 [sub_resource type="Resource" id="Behavior"]
 script = ExtResource("2")
@@ -11,6 +14,72 @@ script = ExtResource("2")
 script = ExtResource("3")
 interval = 12.0
 
+[sub_resource type="Resource" id="TortoiseEnterLife"]
+script = ExtResource("6")
+property = "lifetime"
+value = 0.5
+
+[sub_resource type="Resource" id="TortoiseEnterCooldown"]
+script = ExtResource("6")
+target = 1
+property = "interval"
+value = 0.5
+
+[sub_resource type="Resource" id="TortoiseEnter"]
+script = ExtResource("5")
+display_name = "Path of the Tortoise"
+description = "The turret lasts 50% longer."
+changes = Array[ExtResource("6")]([SubResource("TortoiseEnterLife"), SubResource("TortoiseEnterCooldown")])
+
+[sub_resource type="Resource" id="TortoiseDamageChange"]
+script = ExtResource("6")
+property = "damage_multiplier"
+value = 0.1
+
+[sub_resource type="Resource" id="TortoiseDamage"]
+script = ExtResource("5")
+display_name = "Heavier Rounds"
+description = "+10% turret damage."
+max_stacks = 5
+changes = Array[ExtResource("6")]([SubResource("TortoiseDamageChange")])
+
+[sub_resource type="Resource" id="TortoisePierceChange"]
+script = ExtResource("6")
+property = "pierce_count"
+operation = 2
+value = 2.0
+
+[sub_resource type="Resource" id="TortoisePierce"]
+script = ExtResource("5")
+display_name = "Piercing Rounds"
+description = "Turret shots pass through up to two enemies and stop on the third. All of them chase the turret."
+changes = Array[ExtResource("6")]([SubResource("TortoisePierceChange")])
+
+[sub_resource type="Resource" id="TortoiseLifeChange"]
+script = ExtResource("6")
+property = "lifetime"
+value = 0.1
+
+[sub_resource type="Resource" id="TortoiseCooldownChange"]
+script = ExtResource("6")
+target = 1
+property = "interval"
+value = 0.1
+
+[sub_resource type="Resource" id="TortoiseLife"]
+script = ExtResource("5")
+display_name = "Thicker Armor"
+description = "+10% turret health (how long it lasts)."
+max_stacks = 5
+changes = Array[ExtResource("6")]([SubResource("TortoiseLifeChange"), SubResource("TortoiseCooldownChange")])
+
+[sub_resource type="Resource" id="Tortoise"]
+script = ExtResource("4")
+display_name = "Path of the Tortoise"
+description = "A tanky, hard-hitting turret."
+entering = SubResource("TortoiseEnter")
+pool = Array[ExtResource("5")]([SubResource("TortoiseDamage"), SubResource("TortoisePierce"), SubResource("TortoiseLife")])
+
 [resource]
 script = ExtResource("1")
 display_name = "Turret"
@@ -18,4 +87,5 @@ description = "Drops a turret behind you that shoots the nearest enemy and draws
 slot = 1
 behavior = SubResource("Behavior")
 limiter = SubResource("Limiter")
+upgrade_paths = Array[ExtResource("4")]([SubResource("Tortoise")])
 color = Color(0.6, 0.65, 0.7, 1)

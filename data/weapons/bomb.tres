@@ -1,4 +1,4 @@
-[gd_resource type="Resource" script_class="WeaponDef" load_steps=14 format=3]
+[gd_resource type="Resource" script_class="WeaponDef" load_steps=22 format=3]
 
 [ext_resource type="Script" path="res://scripts/weapons/weapon_def.gd" id="1"]
 [ext_resource type="Script" path="res://scripts/weapons/bomb_behavior.gd" id="2"]
@@ -74,6 +74,61 @@ description = "Draw enemies into the blast."
 entering = SubResource("BhEnter")
 pool = Array[ExtResource("5")]([SubResource("BhRadius"), SubResource("BhTime"), SubResource("BhReach")])
 
+[sub_resource type="Resource" id="SnCross"]
+script = ExtResource("6")
+property = "cross"
+operation = 2
+value = 1.0
+
+[sub_resource type="Resource" id="SnEnter"]
+script = ExtResource("5")
+display_name = "Path of the Supernova"
+description = "The blast is a cross reaching along four arms instead of a circle."
+changes = Array[ExtResource("6")]([SubResource("SnCross")])
+
+[sub_resource type="Resource" id="SnLengthChange"]
+script = ExtResource("6")
+property = "arm_length_px"
+value = 0.1
+
+[sub_resource type="Resource" id="SnLength"]
+script = ExtResource("5")
+display_name = "Longer Arms"
+description = "+10% arm length."
+max_stacks = 5
+changes = Array[ExtResource("6")]([SubResource("SnLengthChange")])
+
+[sub_resource type="Resource" id="SnWidthChange"]
+script = ExtResource("6")
+property = "arm_width_px"
+value = 0.05
+
+[sub_resource type="Resource" id="SnWidth"]
+script = ExtResource("5")
+display_name = "Thicker Arms"
+description = "+5% arm width."
+max_stacks = 5
+changes = Array[ExtResource("6")]([SubResource("SnWidthChange")])
+
+[sub_resource type="Resource" id="SnBurstChange"]
+script = ExtResource("6")
+property = "end_blasts"
+operation = 2
+value = 1.0
+
+[sub_resource type="Resource" id="SnBurst"]
+script = ExtResource("5")
+display_name = "Star Burst"
+description = "A small circular blast goes off at the end of each arm."
+changes = Array[ExtResource("6")]([SubResource("SnBurstChange")])
+
+[sub_resource type="Resource" id="Supernova"]
+script = ExtResource("4")
+display_name = "Path of the Supernova"
+description = "Spread the blast's damage along a cross."
+entering = SubResource("SnEnter")
+pool = Array[ExtResource("5")]([SubResource("SnLength"), SubResource("SnWidth"), SubResource("SnBurst")])
+
 [resource]
 script = ExtResource("1")
 display_name = "Bomb"
@@ -81,5 +136,5 @@ description = "Drops a bomb that blasts away nearby dirt and lightly damages ene
 slot = 1
 behavior = SubResource("Behavior")
 limiter = SubResource("Limiter")
-upgrade_paths = Array[ExtResource("4")]([SubResource("BlackHole")])
+upgrade_paths = Array[ExtResource("4")]([SubResource("Supernova"), SubResource("BlackHole")])
 color = Color(0.9, 0.25, 0.2, 1)

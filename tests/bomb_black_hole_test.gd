@@ -36,7 +36,10 @@ func _def() -> WeaponDef:
 
 
 func _path() -> UpgradePath:
-	return _def().upgrade_paths[0]
+	for p in _def().upgrade_paths:
+		if p.display_name == "Path of the Black Hole":
+			return p
+	return null
 
 
 func _entry(entry_name: String) -> WeaponUpgrade:
@@ -119,7 +122,7 @@ func _black_hole(upgrades: Array = []) -> Weapon:
 
 
 func _test_paths() -> void:
-	check("bomb has one path, the Black Hole", _def().upgrade_paths.size() == 1 and _path().display_name == "Path of the Black Hole")
+	check("bomb has the Black Hole path", _path() != null)
 	check("pool: explosion radius, pull time, pull radius", _path().pool.size() == 3)
 	check("caps: radius 5, pull time 3, pull radius 4", _entry("Bigger Singularity").max_stacks == 5 \
 		and _entry("Longer Pull").max_stacks == 3 and _entry("Wider Gravity").max_stacks == 4)

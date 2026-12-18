@@ -174,7 +174,9 @@ func _test_limiter_changes_keep_state() -> void:
 
 
 func _test_no_paths() -> void:
-	var w := Weapon.create(load("res://data/weapons/bomb.tres"))
+	var pathless := (load("res://data/weapons/bomb.tres") as WeaponDef).duplicate() as WeaponDef
+	pathless.upgrade_paths = [] as Array[UpgradePath] # whatever has paths today, this one has none
+	var w := Weapon.create(pathless)
 	check("a weapon without paths offers nothing", not w.has_upgrades() and w.next_offer(RandomNumberGenerator.new(), 1).is_empty())
 	check("a weapon without paths counts as maxed", w.is_maxed())
 

@@ -98,6 +98,16 @@ func knock_back(impulse: Vector2) -> void:
 	_knockback += impulse
 
 
+## Drags this enemy toward `point` at `speed` pixels per second for this physics step, stopping at
+## it (never past). Any weapon can use it (the bomb's Path of the Black Hole, #145). It moves like a
+## push: only through open ground, and the enemy neither walks nor digs meanwhile. Call it every step.
+func pull_toward(point: Vector2, speed: float, delta: float) -> void:
+	var to := point - rect().get_center()
+	if to.length() < 1.0:
+		return
+	_knockback = to.normalized() * minf(speed, to.length() / maxf(delta, 0.001))
+
+
 ## Arms the current push: if it slams this enemy into dirt it takes `damage` once, and the struck
 ## dirt takes `dirt_damage` (the sonic cannon's Path of the Tsunami, #148). Ends with the push.
 func arm_slam(damage: float, dirt_damage := 0.0) -> void:

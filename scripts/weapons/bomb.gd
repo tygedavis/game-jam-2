@@ -12,7 +12,11 @@ var fuse := 0.0
 var radius := 0.0
 var dirt_damage := 0.0
 var enemy_damage := 0.0
+var pull_seconds := 0.0
+var pull_radius := 0.0
+var pull_speed := 0.0
 var exploded := false
+var _pull_left := -1.0 # -1 until the fuse ends and a pull starts
 var _since_blast := 0.0
 
 
@@ -23,6 +27,9 @@ func setup(ground: Terrain, at: Vector2, tuning: BombBehavior) -> void:
 	radius = tuning.radius_px
 	dirt_damage = tuning.dirt_damage
 	enemy_damage = tuning.enemy_damage
+	pull_seconds = tuning.pull_seconds
+	pull_radius = tuning.radius_px * tuning.pull_radius_scale
+	pull_speed = tuning.pull_speed
 
 
 func _physics_process(delta: float) -> void:
@@ -31,10 +38,34 @@ func _physics_process(delta: float) -> void:
 		if _since_blast >= BLAST_SHOW:
 			queue_free()
 		return
-	fuse -= delta
-	if fuse <= 0.0:
-		explode()
+	if fuse > 0.0:
+		fuse -= delta
+		if fuse <= 0.0:
+			if pull_seconds > 0.0:
+				_pull_left = pull_seconds # the fuse is out: pull first, then explode
+			else:
+				explode()
+	elif _pull_left >= 0.0:
+		_pull(delta)
+		_pull_left -= delta
+		if _pull_left <= 0.0:
+			explode()
 	queue_redraw()
+
+
+## True while the bomb is dragging enemies in, between the end of the fuse and the blast.
+func is_pulling() -> bool:
+	return not exploded and _pull_left >= 0.0
+
+
+func _pull(delta: float) -> void:
+	for node in get_tree().get_nodes_in_group("enemies"):
+		if node.has_method("is_dying") and node.is_dying():
+			continue
+		var box: Rect2 = node.rect()
+		var nearest := position.clamp(box.position, box.end)
+		if position.distance_to(nearest) <= pull_radius and node.has_method("pull_toward"):
+			node.pull_toward(position, pull_speed, delta)
 
 
 ## Blasts dirt and enemies in the radius. Only the first call does anything.
@@ -81,6 +112,12 @@ func _draw() -> void:
 		draw_arc(Vector2.ZERO, radius * (0.6 + 0.4 * t), 0.0, TAU, 32, Color(1.0, 0.6, 0.2, 1.0 - t), 3.0)
 		return
 	draw_circle(Vector2.ZERO, BODY_RADIUS, Color(0.08, 0.08, 0.1))
+	if is_pulling():
+		# Placeholder: rings shrinking into the bomb across the pull area.
+		for i in 3:
+			var ring := fposmod(_pull_left * 3.0 + i / 3.0, 1.0)
+			draw_arc(Vector2.ZERO, pull_radius * ring, 0.0, TAU, 32, Color(0.6, 0.3, 0.9, 1.0 - ring), 2.0)
+		return
 	# The red light blinks faster as the fuse runs out.
 	var rate := 4.0 if fuse > 0.5 else 12.0
 	if fmod(fuse * rate, 1.0) < 0.5:

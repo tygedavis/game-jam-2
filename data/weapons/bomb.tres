@@ -1,8 +1,11 @@
-[gd_resource type="Resource" script_class="WeaponDef" load_steps=6 format=3]
+[gd_resource type="Resource" script_class="WeaponDef" load_steps=14 format=3]
 
 [ext_resource type="Script" path="res://scripts/weapons/weapon_def.gd" id="1"]
 [ext_resource type="Script" path="res://scripts/weapons/bomb_behavior.gd" id="2"]
 [ext_resource type="Script" path="res://scripts/weapons/cooldown_limiter.gd" id="3"]
+[ext_resource type="Script" path="res://scripts/weapons/upgrade_path.gd" id="4"]
+[ext_resource type="Script" path="res://scripts/weapons/weapon_upgrade.gd" id="5"]
+[ext_resource type="Script" path="res://scripts/weapons/weapon_stat_change.gd" id="6"]
 
 [sub_resource type="Resource" id="Behavior"]
 script = ExtResource("2")
@@ -15,6 +18,62 @@ enemy_damage = 15.0
 script = ExtResource("3")
 interval = 4.0
 
+[sub_resource type="Resource" id="BhPull"]
+script = ExtResource("6")
+property = "pull_seconds"
+operation = 2
+value = 0.25
+
+[sub_resource type="Resource" id="BhEnter"]
+script = ExtResource("5")
+display_name = "Path of the Black Hole"
+description = "The bomb pulls enemies toward its center for a moment before it explodes."
+changes = Array[ExtResource("6")]([SubResource("BhPull")])
+
+[sub_resource type="Resource" id="BhRadiusChange"]
+script = ExtResource("6")
+property = "radius_px"
+value = 0.1
+
+[sub_resource type="Resource" id="BhRadius"]
+script = ExtResource("5")
+display_name = "Bigger Singularity"
+description = "+10% explosion radius."
+max_stacks = 5
+changes = Array[ExtResource("6")]([SubResource("BhRadiusChange")])
+
+[sub_resource type="Resource" id="BhTimeChange"]
+script = ExtResource("6")
+property = "pull_seconds"
+operation = 1
+value = 0.25
+
+[sub_resource type="Resource" id="BhTime"]
+script = ExtResource("5")
+display_name = "Longer Pull"
+description = "The bomb pulls for 0.25 s longer before exploding."
+max_stacks = 3
+changes = Array[ExtResource("6")]([SubResource("BhTimeChange")])
+
+[sub_resource type="Resource" id="BhReachChange"]
+script = ExtResource("6")
+property = "pull_radius_scale"
+value = 0.1
+
+[sub_resource type="Resource" id="BhReach"]
+script = ExtResource("5")
+display_name = "Wider Gravity"
+description = "The pull reaches 10% past the explosion radius."
+max_stacks = 4
+changes = Array[ExtResource("6")]([SubResource("BhReachChange")])
+
+[sub_resource type="Resource" id="BlackHole"]
+script = ExtResource("4")
+display_name = "Path of the Black Hole"
+description = "Draw enemies into the blast."
+entering = SubResource("BhEnter")
+pool = Array[ExtResource("5")]([SubResource("BhRadius"), SubResource("BhTime"), SubResource("BhReach")])
+
 [resource]
 script = ExtResource("1")
 display_name = "Bomb"
@@ -22,4 +81,5 @@ description = "Drops a bomb that blasts away nearby dirt and lightly damages ene
 slot = 1
 behavior = SubResource("Behavior")
 limiter = SubResource("Limiter")
+upgrade_paths = Array[ExtResource("4")]([SubResource("BlackHole")])
 color = Color(0.9, 0.25, 0.2, 1)

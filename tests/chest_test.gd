@@ -161,7 +161,9 @@ func _test_mixed_offer() -> void:
 
 func _test_no_paths_offers_only_secondaries() -> void:
 	var d := _drill()
-	d.equip(load("res://data/weapons/bomb.tres"))
+	var pathless := (load("res://data/weapons/bomb.tres") as WeaponDef).duplicate() as WeaponDef
+	pathless.upgrade_paths = [] as Array[UpgradePath] # whatever has paths today, this one has none
+	d.equip(pathless)
 	var offer := ChestOffer.build(d.secondary, ChestOffer.catalog_secondaries(), _rng(3))
 	check("a secondary with no paths gets only other secondaries", offer.options.all(func(o: Resource) -> bool: return o is WeaponDef) \
 		and not offer.options.has(d.secondary.def) and not offer.options.is_empty())

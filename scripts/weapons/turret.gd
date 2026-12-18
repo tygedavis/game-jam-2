@@ -16,6 +16,7 @@ var range_px := 0.0
 var shot_speed := 0.0
 var shot_damage := 0.0
 var shot_interval := 0.0
+var shot_pierce := 0
 var _reload := 0.0
 var _hit_cooldown := 0.0
 var _barrel := Vector2.RIGHT
@@ -30,6 +31,7 @@ func setup(ground: Terrain, at: Vector2, tuning: TurretBehavior, speed: float, d
 	shot_speed = speed
 	shot_damage = damage
 	shot_interval = interval
+	shot_pierce = tuning.pierce_count
 
 
 func _ready() -> void:
@@ -87,6 +89,7 @@ func _shoot() -> void:
 	var shot := Projectile.new()
 	shot.setup(terrain, position, _barrel, shot_speed, shot_damage)
 	shot.shooter = self
+	shot.pierce = shot_pierce
 	get_parent().add_child(shot)
 
 

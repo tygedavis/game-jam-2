@@ -75,7 +75,8 @@ func _clear() -> void:
 func _test_def() -> void:
 	var d: WeaponDef = load("res://data/weapons/sonic_cannon.tres")
 	check("sonic cannon loads and is a secondary", d != null and d.slot == WeaponDef.SLOT_SECONDARY)
-	check("sonic cannon uses a cooldown and its behavior", d.limiter is CooldownLimiter and d.behavior is SonicCannonBehavior)
+	check("sonic cannon starts as a cooldown pulse with its behavior", \
+		d.limiter is PulseAuraLimiter and not (d.limiter as PulseAuraLimiter).aura and d.behavior is SonicCannonBehavior)
 	var ids := WeaponCatalog.all().map(func(w: WeaponDef) -> String: return w.id())
 	check("catalog contains sonic_cannon", ids.has("sonic_cannon"))
 

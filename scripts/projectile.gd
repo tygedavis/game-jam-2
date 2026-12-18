@@ -15,6 +15,10 @@ var _travelled := 0.0
 ## Set for a shot from a turret (#111): an enemy it hits starts chasing the shooter, and the shot
 ## stops at barriers without damaging them (only the player can break barriers).
 var shooter: Node2D
+## How many enemies this shot passes through before the next one stops it (0 = stops at the first).
+## Only the turret's Tortoise path sets it (#150). Each enemy is hit once.
+var pierce := 0
+var _hit: Array[Enemy] = []
 ## Placeholder look: the firing weapon's color (WeaponDef.color).
 var color := Color(1.0, 0.9, 0.4)
 
@@ -50,11 +54,13 @@ func _hit_something() -> bool:
 		return true
 	for node in get_tree().get_nodes_in_group("enemies"):
 		var enemy := node as Enemy
-		if enemy and not enemy.is_dying() and enemy.rect().intersects(hit_box):
+		if enemy and not enemy.is_dying() and not _hit.has(enemy) and enemy.rect().intersects(hit_box):
 			enemy.take_damage(damage)
 			if shooter != null and is_instance_valid(shooter):
 				enemy.distract(shooter)
-			return true
+			_hit.append(enemy)
+			if _hit.size() > pierce:
+				return true
 	return false
 
 

@@ -50,7 +50,10 @@ func _def() -> WeaponDef:
 
 
 func _path() -> UpgradePath:
-	return _def().upgrade_paths[0]
+	for p in _def().upgrade_paths:
+		if p.display_name == "Path of the Discordant":
+			return p
+	return null
 
 
 func _entry(entry_name: String) -> WeaponUpgrade:
@@ -99,8 +102,7 @@ func _clear() -> void:
 
 
 func _test_path_exists() -> void:
-	check("sonic cannon has one path, the Discordant", _def().upgrade_paths.size() == 1 \
-		and _path().display_name == "Path of the Discordant")
+	check("sonic cannon has the Discordant path", _path() != null)
 	check("pool: radius, damage, slow", _path().pool.size() == 3)
 	check("caps: radius 3, damage 5, slow once", _entry("Wider Field").max_stacks == 3 \
 		and _entry("Louder Field").max_stacks == 5 and _entry("Droning Slow").max_stacks == 1)

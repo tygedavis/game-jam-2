@@ -20,6 +20,9 @@ var _burn_dps := 0.0
 var _burn_left := 0.0
 ## Active knockback (see knock_back), in pixels per second. Decays each frame.
 var _knockback := Vector2.ZERO
+## Set by arm_slam: damage taken, and dealt to the dirt, if this push slams the enemy into dirt.
+var _slam_damage := 0.0
+var _slam_dirt_damage := 0.0
 
 ## How fast a knockback dies away (per second, exponential). 8 means an impulse of v px/s carries
 ## the enemy about v / 8 px in total.
@@ -93,6 +96,13 @@ func is_burning() -> bool:
 ## enemies stop it, and it never digs while being pushed.
 func knock_back(impulse: Vector2) -> void:
 	_knockback += impulse
+
+
+## Arms the current push: if it slams this enemy into dirt it takes `damage` once, and the struck
+## dirt takes `dirt_damage` (the sonic cannon's Path of the Tsunami, #148). Ends with the push.
+func arm_slam(damage: float, dirt_damage := 0.0) -> void:
+	_slam_damage = maxf(_slam_damage, damage)
+	_slam_dirt_damage = maxf(_slam_dirt_damage, dirt_damage)
 
 
 ## True while a knockback is still moving this enemy.
@@ -189,6 +199,7 @@ func _apply_knockback(delta: float) -> void:
 		var next := Rect2(rect().position + axis_offset, rect().size)
 		if _blocked_by_ground(next) or next.intersects(target.rect()) or _would_bump_enemy(next):
 			# Hit something solid: that direction of the push is spent.
+			_slam_into_dirt(next)
 			if axis_offset.x != 0.0:
 				_knockback.x = 0.0
 			else:
@@ -198,6 +209,31 @@ func _apply_knockback(delta: float) -> void:
 	_knockback *= exp(-KNOCKBACK_DAMPING * delta)
 	if _knockback.length() < KNOCKBACK_STOP:
 		_knockback = Vector2.ZERO
+	if _knockback == Vector2.ZERO:
+		_slam_damage = 0.0
+		_slam_dirt_damage = 0.0
+
+
+## An armed push ran into `area`: if dirt is in the way, hurt this enemy once and the dirt it hit.
+## Barriers, the player and other enemies are not slams.
+func _slam_into_dirt(area: Rect2) -> void:
+	if _slam_damage <= 0.0:
+		return
+	var a := terrain.world_to_cell(area.position)
+	var b := terrain.world_to_cell(area.end - Vector2(0.01, 0.01))
+	var hit := false
+	for y in range(a.y, b.y + 1):
+		for x in range(a.x, b.x + 1):
+			var cell := Vector2i(x, y)
+			if terrain.is_dirt(cell):
+				hit = true
+				if _slam_dirt_damage > 0.0:
+					terrain.damage(cell, _slam_dirt_damage)
+	if hit:
+		var damage := _slam_damage
+		_slam_damage = 0.0 # once per push
+		_slam_dirt_damage = 0.0
+		take_damage(damage)
 
 
 ## Every enemy in the tree, shared by all enemies for one physics step so each does not rebuild the
